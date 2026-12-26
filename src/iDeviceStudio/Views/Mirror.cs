@@ -55,11 +55,12 @@ internal sealed partial class MainWindow
         start.IsEnabled = !demo;
         photo.IsEnabled = video.IsEnabled = !saving && mirror != null;
         frameInfo = Text(demo ? "本地示例画面" : mirror?.LatestFrame is { } f ? $"{f.Width} × {f.Height}" : "未接收画面", 13, Muted);
-        var panel = Stack(17, Heading("投屏控制", "cast"), Divider(),
-            Text(phone?.Model ?? "iPhone", 18, bold: true), frameInfo,
-            Text(demo ? "演示模式不采集设备画面。" : mirrorStatus, 13, Body, wrap: true),
-            start.Place(HorizontalAlignment.Stretch), photo.Place(HorizontalAlignment.Stretch), video.Place(HorizontalAlignment.Stretch),
-            Divider(), Text("画面仅在本机显示。录制无声 MP4 需安装 FFmpeg，截图可直接保存。", 13, Muted, wrap: true));
+        var connection = Stack(7, Text(phone?.Model ?? "iPhone", 18, bold: true), frameInfo,
+            Text(demo ? "演示模式不采集设备画面。" : mirrorStatus, 13, Body, wrap: true));
+        var captures = Stack(9, photo.Place(HorizontalAlignment.Stretch), video.Place(HorizontalAlignment.Stretch));
+        var panel = Stack(24, Heading("投屏控制", "cast"), connection,
+            start.Place(HorizontalAlignment.Stretch), captures,
+            Text("画面仅在本机显示。录制无声 MP4 需安装 FFmpeg，截图可直接保存。", 13, Muted, wrap: true));
         return Columns("*,278", Box(stage, "#101931", 20).Pad(0, 0, 18), Card(Scroll(panel)));
     }
 

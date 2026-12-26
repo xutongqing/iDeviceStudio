@@ -59,3 +59,9 @@ dotnet run -c Release --project src/iDeviceStudio -- --demo
 使用 Python 3.9 或更高版本，在对应平台执行 `python3 scripts/package.py osx-arm64`、`python scripts/package.py win-x64` 或 `python3 scripts/package.py linux-x64`。在 `artifacts/` 中取出压缩包。Mac 的签名验证会在打包和解压后各执行一次。
 
 界面基于 Avalonia 和 Inter 字体。设备协议来自 [iMobileDevice.Managed](https://github.com/xutongqing/imobiledevice-net/tree/v1.0.0-beta.1/iMobileDevice.Managed)，随包以独立程序集提供。第三方声明见发行包中的 `licenses` 目录，Mac 位于 `Contents/Resources/licenses`。
+
+## 界面检查
+
+`dotnet test` 会在浅色和深色下检查部分常用文字配色，并在 948 × 640 的紧凑窗口中检查应用按钮的点击范围。辅助文字和主按钮文字采用 4.5∶1 作为对比度下限。主要操作至少占 28 × 28 个逻辑单位，刷新和复制按钮至少 36 × 36。这些检查只覆盖指定配色与控件。参考 [Apple 辅助功能设计指南](https://developer.apple.com/design/human-interface-guidelines/accessibility) 和 [W3C 对比度说明](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)。
+
+设置环境变量 `STUDIO_RENDER_DIR` 为本地绝对路径后运行测试，即可保存演示数据下六个页面的浅色、深色和紧凑布局，方便检查换行、遮挡和按钮分组。

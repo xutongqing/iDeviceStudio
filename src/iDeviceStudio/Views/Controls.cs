@@ -15,7 +15,7 @@ namespace iDeviceStudio;
 
 internal static class UI
 {
-    public const string White = "#FFFFFF", Blue = "#3974F8", Green = "#1BC58B", Red = "#E04757";
+    public const string White = "#FFFFFF", Blue = "#2F67E8", Green = "#1BC58B", Red = "#D33145";
     private static readonly Dictionary<string, Bitmap> Art = [];
     public static IBrush Brush(string color) => SolidColorBrush.Parse(color);
 
@@ -95,14 +95,14 @@ internal sealed partial class MainWindow
     private bool Dark => ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
     private string Ink => Dark ? "#F1F5FF" : "#18233B";
     private string Body => Dark ? "#C5D1EA" : "#44536D";
-    private string Muted => Dark ? "#9CAECB" : "#697B95";
-    private string Soft => Dark ? "#242E41" : "#F1F5FB";
-    private string Surface => Dark ? "#1C2535" : White;
-    private string CanvasColor => Dark ? "#121A28" : "#F5F7FB";
+    internal string Muted => Dark ? "#9CAECB" : "#5C6E88";
+    internal string Soft => Dark ? "#242E41" : "#F1F5FB";
+    internal string Surface => Dark ? "#1C2535" : White;
+    internal string CanvasColor => Dark ? "#121A28" : "#F5F7FB";
     private string Rule => Dark ? "#2B374C" : "#E9EDF5";
-    private string Accent => Dark ? "#8AB4FF" : "#2864E7";
-    private string Tint => Dark ? "#223A64" : "#EAF1FF";
-    private string Good => Dark ? "#52E6B0" : "#0C9265";
+    internal string Accent => Dark ? "#8AB4FF" : "#2661E2";
+    internal string Tint => Dark ? "#223A64" : "#EAF1FF";
+    internal string Good => Dark ? "#52E6B0" : "#067951";
 
     private TextBlock Text(string message, double size = 14, string? color = null, bool bold = false, bool wrap = false) => new()
     {
@@ -120,8 +120,13 @@ internal sealed partial class MainWindow
         if (icon.Length > 0) parts.Children.Add(Glyph(icon, color, size));
         if (label.Length > 0) parts.Children.Add(Text(label, 14, color, true));
         Button button = new() { Content = parts, Background = Brush(bg), Foreground = Brush(color), MinHeight = 34 };
+        button.Classes.Add("studioAction");
         if (kind.Length != 0) button.Classes.Add(kind);
-        if (label.Length == 0) button.Padding = new(8);
+        if (label.Length == 0)
+        {
+            button.Padding = new(8);
+            button.MinWidth = button.MinHeight = 36;
+        }
         if (tip != null) ToolTip.SetTip(button, tip);
         Avalonia.Automation.AutomationProperties.SetName(button, tip ?? label);
         button.Click += (_, _) => action();

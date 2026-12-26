@@ -110,7 +110,7 @@ internal sealed partial class MainWindow
 
     private Control AppRow(Installed app, Dictionary<string, Border> tiles)
     {
-        string[] colors = ["#546AF6", "#2094D8", "#974BD6", "#0EAB8C", "#E67842", "#E45776"];
+        string[] colors = ["#4260D4", "#176BB7", "#8D46CF", "#087D6D", "#BA4E1F", "#C22D5D"];
         var tile = Box(Text(System.Globalization.StringInfo.GetNextTextElement(app.Name.Length > 0 ? app.Name : "?").ToUpperInvariant(),
             19, White, true).Place(Center), colors[app.Id.Sum(c => (int)c) % colors.Length], 11);
         tile.Width = tile.Height = 40;

@@ -28,7 +28,7 @@
       <Setter Property="Opacity" Value="0.52"/>
     </Style>
     <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#3974F8"/>
+      <Setter Property="Background" Value="#2F67E8"/>
     </Style>
     <Style Selector="TextBox">
       <Setter Property="CornerRadius" Value="10"/>

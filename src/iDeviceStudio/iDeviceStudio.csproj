@@ -4,7 +4,7 @@
     <ApplicationIcon>Studio.ico</ApplicationIcon>
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>iDeviceStudio</RootNamespace>
-    <Version>0.1.0-preview.1</Version>
+    <Version>0.1.0-preview.2</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

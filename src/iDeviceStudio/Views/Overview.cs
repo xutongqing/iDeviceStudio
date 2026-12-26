@@ -89,16 +89,15 @@ internal sealed partial class MainWindow
                 catch (Exception) { Toast("无法访问剪贴板"); }
             }, tip: "复制完整" + name, size: 15) : new Border();
             var row = Columns("86,*,Auto", Text(name, 14, Muted), label.Place(Right), copy);
-            row.Height = 49;
+            row.Height = 48;
             details.Children.Add(row);
-            details.Children.Add(Divider());
         }
         Field("设备名称", p.Name);
         Field("系统版本", $"iOS {p.Version} ({p.Build})");
         Field("产品型号", p.Product);
+        details.Children.Add(Divider().Pad(0, 4, 0, 4));
         Field("序列号", p.Serial, true);
         Field("UDID", p.Target.Id, true);
-        details.Children.RemoveAt(details.Children.Count - 1);
         var updatedAt = demo ? "当前为演示数据" : $"更新于 {updated:HH:mm:ss}";
         details.Children.Add(Line(6, Glyph("shield", Muted, 15), Text(updatedAt, 12, Muted)).Pad(0, 15));
         var cards = Columns("1.07*,*", Card(details).Pad(0, 0, 9),
@@ -164,5 +163,5 @@ internal sealed partial class MainWindow
         Notice("投屏准备", "Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接一部 iPhone。其他方式依赖开发者服务，可能需要开启开发者模式并挂载匹配的开发者镜像。录像需安装含 libx264 的 FFmpeg。", "cast"),
         Notice("数据与隐私", "投屏画面只显示在本机。序列号和 UDID 默认遮盖，复制时会使用完整值。备份沿用手机现有加密设置，请将文件保存在受保护的本地目录。", "shield"),
         Line(14, ArtImage("Studio", 42), Stack(3, Text("iDeviceStudio", 16, bold: true),
-            Text("0.1.0 Preview 1    ·    Avalonia  /  iMobileDevice.Managed", 13, Muted))).Pad(8, 9)));
+            Text("0.1.0 Preview 2    ·    Avalonia  /  iMobileDevice.Managed", 13, Muted))).Pad(8, 9)));
 }
