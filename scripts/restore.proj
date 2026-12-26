@@ -1,0 +1,17 @@
+<Project DefaultTargets="Fetch">
+  <PropertyGroup>
+    <Feed>$(MSBuildThisFileDirectory)../.feed</Feed>
+    <Package>iMobileDevice.Managed.1.0.0-beta.1.nupkg</Package>
+    <Hash>796b5d33718a9b74321e91b35fcd6311cf5ebb6a9068f5ced0f95e1607afb244</Hash>
+  </PropertyGroup>
+  <Target Name="Fetch">
+    <MakeDir Directories="$(Feed)" />
+    <DownloadFile SourceUrl="https://github.com/xutongqing/imobiledevice-net/releases/download/v1.0.0-beta.1/$(Package)"
+                  DestinationFolder="$(Feed)" DestinationFileName="$(Package)" Retries="3"
+                  Condition="!Exists('$(Feed)/$(Package)')" />
+    <GetFileHash Files="$(Feed)/$(Package)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="Actual" />
+    </GetFileHash>
+    <Error Condition="'$(Actual)' != '$(Hash)'" Text="Unexpected SDK hash. Check the download in .feed before restoring." />
+  </Target>
+</Project>
