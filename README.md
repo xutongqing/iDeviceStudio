@@ -2,7 +2,7 @@
   <img src="src/iDeviceStudio/Assets/Studio.png" width="84" alt="iDeviceStudio 图标">
   <h1>iDeviceStudio</h1>
   <p>在电脑上管理 iPhone，查看设备状态、实时投屏、导出文件与备份数据。</p>
-  <p><a href="https://github.com/xutongqing/iDeviceStudio/releases">下载预览版</a> · <a href="#连接手机">连接手机</a> · <a href="#从源码运行">从源码运行</a> · <a href="https://github.com/xutongqing/iDeviceStudio/actions/workflows/desktop.yml">构建与测试</a></p>
+  <p><a href="https://github.com/xutongqing/iDeviceStudio/releases">下载预览版</a> · <a href="docs/Gallery.md">浅色与深色预览</a> · <a href="#连接手机">连接手机</a> · <a href="#从源码运行">从源码运行</a> · <a href="https://github.com/xutongqing/iDeviceStudio/actions/workflows/desktop.yml">构建与测试</a></p>
 </div>
 
 <picture>
@@ -10,9 +10,11 @@
   <img src="docs/Overview-Light.png" alt="演示设备的概览页面，包括设备信息、存储空间和电池状态">
 </picture>
 
+[查看六个页面的浅色与深色对照图](docs/Gallery.md)
+
 ## 快速体验
 
-在 [Releases](https://github.com/xutongqing/iDeviceStudio/releases) 选择与电脑匹配的压缩包，完整解压后运行。程序自带 .NET 运行时。没有手机时，点击首页的 **体验演示** 即可浏览示例数据。退出演示后恢复设备检测。
+在 [Releases](https://github.com/xutongqing/iDeviceStudio/releases) 选择与电脑匹配的压缩包，完整解压后运行。程序自带 .NET 运行时。没有手机时，点击首页的 **体验演示** 即可浏览示例数据。退出演示后恢复设备检测。左下角可选择浅色、深色或跟随系统，应用会记住你的选择。
 
 | 电脑 | 下载文件 | 启动方式 |
 | --- | --- | --- |
@@ -33,8 +35,9 @@
 | 设备概览 | 查看机型、系统、存储和电池。未能读取的数值显示为空或提示。 |
 | 实时投屏 | 手动开始和停止，在电脑上保存原格式截图和无声 MP4。切换页面会结束投屏。 |
 | 应用管理 | 按名称或 Bundle ID 查找，区分用户和系统应用，按大小排序。安装签名 IPA、卸载用户应用前需确认。 |
-| 文件浏览 | 浏览 iOS 开放的 AFC 媒体目录，将单个文件或整个目录导出到新文件夹。 |
+| 文件浏览 | 切换网格与列表，在当前目录搜索。可将 iOS 开放的 AFC 媒体目录中的文件或文件夹导出到电脑。 |
 | 本地备份 | 预检可用空间和加密设置，再创建独立的完整备份。沿用手机现有加密状态。当前不提供恢复操作。 |
+| 连接帮助 | 搜索连接、投屏、文件和隐私等常见问题。按 Esc 清除搜索。 |
 
 <img src="docs/Mirror-Dark.png" width="49%" alt="深色投屏工作区，显示本地示例画面"> <img src="docs/Apps-Light.png" width="49%" alt="浅色应用管理，使用演示数据">
 
@@ -62,6 +65,8 @@ dotnet run -c Release --project src/iDeviceStudio -- --demo
 
 ## 界面检查
 
+参考 [Apple 布局指南](https://developer.apple.com/design/human-interface-guidelines/layout)和[深色模式指南](https://developer.apple.com/design/human-interface-guidelines/dark-mode)，让内容在不同窗口大小和外观下保持清晰。分组间距与状态配色参考微软 Fluent 2 的[布局](https://fluent2.microsoft.design/layout)与[色彩](https://fluent2.microsoft.design/color)规范。
+
 `dotnet test` 会在浅色和深色下检查部分常用文字配色，并在 948 × 640 的紧凑窗口中检查应用按钮的点击范围。辅助文字和主按钮文字采用 4.5∶1 作为对比度下限。主要操作至少占 28 × 28 个逻辑单位，刷新和复制按钮至少 36 × 36。这些检查只覆盖指定配色与控件。参考 [Apple 辅助功能设计指南](https://developer.apple.com/design/human-interface-guidelines/accessibility) 和 [W3C 对比度说明](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)。
 
-设置环境变量 `STUDIO_RENDER_DIR` 为本地绝对路径后运行测试，即可保存演示数据下六个页面的浅色、深色和紧凑布局，方便检查换行、遮挡和按钮分组。
+设置环境变量 `STUDIO_RENDER_DIR` 为本地绝对路径后运行测试，即可保存演示数据下六个页面在两种外观和两种窗口尺寸下的 24 张截图，以及未连接、设备选择和文件搜索等状态，方便检查换行、遮挡和按钮分组。
