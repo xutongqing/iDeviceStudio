@@ -5,6 +5,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -12,10 +13,12 @@ os.chdir(root)
 rid = sys.argv[1]
 if rid not in {"osx-arm64", "win-x64", "linux-x64"}:
     raise SystemExit("Expected osx-arm64, win-x64 or linux-x64")
-out = root / "artifacts" / rid
-if out.exists():
-    shutil.rmtree(out)
 mac = rid.startswith("osx")
+artifacts = root / "artifacts"
+artifacts.mkdir(exist_ok=True)
+# Keep the signing tree outside of Finder-managed and cloud-synced folders.
+stage = tempfile.TemporaryDirectory(prefix="idevicestudio-")
+out = Path(stage.name)
 name = "iDeviceStudio"
 app = out / (name + ".app")
 target = app / "Contents" / "MacOS" if mac else out / name
@@ -50,13 +53,15 @@ if mac:
                 NSLocalNetworkUsageDescription="访问通过 Wi-Fi 与这台 Mac 配对的设备。")
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     shutil.copyfile("scripts/Studio.icns", app / "Contents/Resources/Studio.icns")
-    # Finder may add metadata to freshly published bundles in synced directories.
-    for attribute in ("com.apple.FinderInfo", "com.apple.ResourceFork"):
-        subprocess.run(["xattr", "-rd", attribute, str(app)], stderr=subprocess.DEVNULL, check=False)
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", "--norsrc", str(app),
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", "--sequesterRsrc", str(app),
                     f"artifacts/{name}-{rid}.zip"], check=True)
+    unpack = out / "verify"
+    subprocess.run(["ditto", "-x", "-k", f"artifacts/{name}-{rid}.zip", str(unpack)], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(unpack / app.name)], check=True)
 else:
     shutil.make_archive(f"artifacts/{name}-{rid}", "zip" if rid == "win-x64" else "gztar",
                         root_dir=out, base_dir=name)
+
+stage.cleanup()
