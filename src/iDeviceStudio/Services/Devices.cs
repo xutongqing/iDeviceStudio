@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using iMobileDevice.Managed.Services;
 using iMobileDevice.Managed.Afc;
 using iMobileDevice.Managed.Apps;
 using iMobileDevice.Managed.Backup;
@@ -50,6 +52,20 @@ internal static class Devices
             a.DisplayName ?? a.Properties.GetString("CFBundleName") ?? a.BundleIdentifier,
             a.Version ?? "—", a.ApplicationType == "User", a.StaticDiskUsage is null && a.DynamicDiskUsage is null
                 ? null : (a.StaticDiskUsage ?? 0) + (a.DynamicDiskUsage ?? 0))).ToArray();
+    }
+
+    public static async IAsyncEnumerable<(string Id, byte[] Bytes)> IconsAsync(Target target,
+        IEnumerable<string> ids, [EnumeratorCancellation] CancellationToken token)
+    {
+        await using var client = await Open(target, token);
+        await using var board = await SpringBoardServicesClient.ConnectAsync(client, token);
+        foreach (var id in ids)
+        {
+            byte[] bytes;
+            try { bytes = await board.GetIconPngDataAsync(id, token); }
+            catch (InvalidDataException) { continue; }
+            if (bytes.Length <= 4 * 1024 * 1024) yield return (id, bytes);
+        }
     }
 
     public static async Task InstallAsync(Target target, string ipa, IProgress<AppOperationProgress> progress, CancellationToken token)

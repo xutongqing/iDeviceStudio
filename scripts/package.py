@@ -50,6 +50,9 @@ if mac:
                 NSLocalNetworkUsageDescription="访问通过 Wi-Fi 与这台 Mac 配对的设备。")
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     shutil.copyfile("scripts/Studio.icns", app / "Contents/Resources/Studio.icns")
+    # Finder may add metadata to freshly published bundles in synced directories.
+    for attribute in ("com.apple.FinderInfo", "com.apple.ResourceFork"):
+        subprocess.run(["xattr", "-rd", attribute, str(app)], stderr=subprocess.DEVNULL, check=False)
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     subprocess.run(["ditto", "-c", "-k", "--keepParent", "--norsrc", str(app),

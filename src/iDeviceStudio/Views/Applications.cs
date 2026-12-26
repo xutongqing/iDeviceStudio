@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using iMobileDevice.Managed.Apps;
 
 namespace iDeviceStudio;
@@ -8,12 +9,52 @@ internal sealed partial class MainWindow
     private int appScope;
     private string searchTerm = "";
     private bool bySize;
+    private CancellationTokenSource? iconLoad;
+    private readonly Dictionary<string, Bitmap> iconCache = [];
+
+    private void ClearIcons()
+    {
+        iconLoad?.Cancel();
+        foreach (var icon in iconCache.Values) icon.Dispose();
+        iconCache.Clear();
+    }
+
+    private static void SetIcon(Border tile, Bitmap icon)
+    {
+        tile.Background = Brushes.Transparent;
+        tile.ClipToBounds = true;
+        tile.Child = new Image { Source = icon };
+    }
+
+    // Icons are optional. Keep name tiles when SpringBoard isn't available.
+    private async Task PopulateIcons(Target target, Dictionary<string, Border> tiles)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        iconLoad = cts;
+        cts.CancelAfter(TimeSpan.FromSeconds(25));
+        try
+        {
+            await Task.Delay(180, cts.Token);
+            await foreach (var (id, bytes) in Devices.IconsAsync(target, tiles.Keys, cts.Token))
+            {
+                if (cts.IsCancellationRequested) break;
+                using var data = new MemoryStream(bytes);
+                var icon = Bitmap.DecodeToWidth(data, 96);
+                iconCache.Add(id, icon);
+                SetIcon(tiles[id], icon);
+            }
+        }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine($"Icons unavailable: {e.GetType().Name}"); }
+        finally { if (iconLoad == cts) iconLoad = null; }
+    }
 
     private async Task LoadApps()
     {
+        iconLoad?.Cancel();
         if (demo) applications = Examples.Apps;
         else if (phone != null)
             await Work("正在读取应用列表", async token => applications = await Devices.ApplicationsAsync(phone.Target, token), 90);
+        ClearIcons();
         RenderPage();
     }
 
@@ -26,8 +67,11 @@ internal sealed partial class MainWindow
         var list = Stack(0).Pad(0, 0, 12);
         var scroll = Scroll(list);
         var count = Text("", 13, Muted);
+        var pager = new ContentControl();
+        int index = 0;
         void Update()
         {
+            iconLoad?.Cancel();
             list.Children.Clear();
             scroll.Offset = default;
             var data = (applications ?? []).Where(a => a.Matches(searchTerm, appScope));
@@ -37,13 +81,20 @@ internal sealed partial class MainWindow
             if (filtered.Count == 0)
                 list.Children.Add(Text(applications == null ? "未读取到列表，请点击刷新重试" : "没有匹配的应用",
                     15, Muted).Place(Center).Pad(0, 64));
-            foreach (var app in filtered)
+            pager.Content = Pager(filtered.Count, index, i => { index = i; Update(); });
+            var tiles = new Dictionary<string, Border>();
+            foreach (var app in filtered.Skip(index * PageLength).Take(PageLength))
             {
                 if (list.Children.Count > 0) list.Children.Add(Divider());
-                list.Children.Add(AppRow(app));
+                list.Children.Add(AppRow(app, tiles));
             }
+            if (!demo && phone != null && tiles.Count != 0) _ = PopulateIcons(phone.Target, tiles);
         }
-        search.TextChanged += (_, _) => { searchTerm = search.Text ?? ""; Update(); };
+        search.TextChanged += (_, _) =>
+        {
+            if (search.Text == searchTerm || !search.IsAttachedToVisualTree()) return;
+            searchTerm = search.Text ?? ""; index = 0; Update();
+        };
         string[] tabs = ["全部", "用户", "系统"];
         for (int i = 0; i < tabs.Length; i++)
         {
@@ -54,15 +105,17 @@ internal sealed partial class MainWindow
         var toolbar = Columns("*,Auto,Auto", search.Pad(0, 0, 14), filters.Pad(0, 0, 14), install);
         var head = Columns("*,96,112,74", Text("应用名称", 13, Muted), Text("版本", 13, Muted),
             Button(bySize ? "大小 ↓" : "大小", "", () => { bySize = !bySize; RenderPage(); }, "link").Pad(-14, 0), Text("操作", 13, Muted).Place(Right));
-        return Card(Rows("Auto,Auto,Auto,*,Auto", toolbar, head.Pad(0, 16, 12, 4), Divider(), scroll, count.Pad(0, 12)));
+        return Card(Rows("Auto,Auto,Auto,*,Auto", toolbar, head.Pad(0, 16, 12, 4), Divider(), scroll, Columns("*,Auto", count, pager).Pad(0, 12)));
     }
 
-    private Control AppRow(Installed app)
+    private Control AppRow(Installed app, Dictionary<string, Border> tiles)
     {
         string[] colors = ["#546AF6", "#2094D8", "#974BD6", "#0EAB8C", "#E67842", "#E45776"];
         var tile = Box(Text(System.Globalization.StringInfo.GetNextTextElement(app.Name.Length > 0 ? app.Name : "?").ToUpperInvariant(),
             19, White, true).Place(Center), colors[app.Id.Sum(c => (int)c) % colors.Length], 11);
         tile.Width = tile.Height = 40;
+        if (iconCache.TryGetValue(app.Id, out var cached)) SetIcon(tile, cached);
+        else tiles[app.Id] = tile;
         var id = Text(app.Id, 12, Muted);
         ToolTip.SetTip(id, app.Id);
         Control action = app.User ? Button("卸载", "", () => Uninstall(app), "soft").Place(Right)

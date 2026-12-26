@@ -3,6 +3,7 @@ namespace iDeviceStudio;
 internal sealed partial class MainWindow
 {
     private Entry[]? entries;
+    private int fileIndex;
     private string directory = "/";
     private string? backupStatus;
 
@@ -12,19 +13,19 @@ internal sealed partial class MainWindow
         if (demo) result = Examples.Files(path);
         else if (phone != null)
             await Work("正在读取文件", async token => result = await Devices.BrowseAsync(phone.Target, path, token), 90);
-        if (result != null) { entries = result; directory = path; }
+        if (result != null) { entries = result; directory = path; fileIndex = 0; }
         RenderPage();
     }
 
     private Control FilesView()
     {
-        var list = Stack(0);
+        var list = Stack(0).Pad(0, 0, 10);
         var up = Button("", "back", async () => await LoadFiles(directory[..Math.Max(1, directory.TrimEnd('/').LastIndexOf('/'))]),
             "soft", "返回上层");
         up.IsEnabled = directory != "/";
         var head = Columns("Auto,*,Auto", up, Text("媒体目录  " + directory, 16, bold: true).Pad(14, 0, 8),
             Text($"{entries?.Length ?? 0} 项", 13, Muted));
-        foreach (var item in entries ?? [])
+        foreach (var item in (entries ?? []).Skip(fileIndex * PageLength).Take(PageLength))
         {
             if (list.Children.Count > 0) list.Children.Add(Divider());
             var tile = Box(Glyph(item.Folder ? "folder" : "file", Accent, 20), Tint, 10, 9);
@@ -43,7 +44,8 @@ internal sealed partial class MainWindow
         if (list.Children.Count == 0)
             list.Children.Add(Text(entries == null ? "无法读取，请刷新重试" : "文件夹为空", 14, Muted).Place(Center).Pad(0, 60));
         return Card(Rows("Auto,Auto,*,Auto", head.Pad(0, 0, 0, 18), Divider(), Scroll(list),
-            Text("仅显示 iOS 允许访问的 AFC 媒体目录。导出会在目标目录下创建新文件夹。", 13, Muted, wrap: true).Pad(0, 14)));
+            Columns("*,Auto", Text("仅显示 iOS 允许访问的 AFC 媒体目录。导出会创建新文件夹。", 13, Muted, wrap: true).Pad(0, 0, 8),
+                Pager(entries?.Length ?? 0, fileIndex, i => { fileIndex = i; RenderPage(); })).Pad(0, 14)));
     }
 
     private async Task<string?> ChooseFolder(string title)

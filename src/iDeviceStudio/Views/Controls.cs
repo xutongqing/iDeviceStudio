@@ -151,4 +151,17 @@ internal sealed partial class MainWindow
         b.Padding = new(11, 5);
         return b.Place(Left);
     }
+
+    private const int PageLength = 40;
+
+    private Control Pager(int count, int index, Action<int> change)
+    {
+        if (count <= PageLength) return new Border();
+        int last = (count - 1) / PageLength;
+        var prev = Button("", "back", () => change(index - 1), "soft", "上一页");
+        var next = Button("", "chevron", () => change(index + 1), "soft", "下一页");
+        prev.IsEnabled = index > 0;
+        next.IsEnabled = index < last;
+        return Line(12, prev, Text($"{index + 1} / {last + 1}", 13, Body), next);
+    }
 }

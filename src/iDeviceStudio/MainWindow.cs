@@ -83,7 +83,7 @@ internal sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             closing = true;
-            poll.Stop(); dismiss.Stop(); lifetime.Cancel(); mirrorStop?.Cancel();
+            poll.Stop(); dismiss.Stop(); lifetime.Cancel(); mirrorStop?.Cancel(); ClearIcons();
         };
     }
 
@@ -174,8 +174,9 @@ internal sealed partial class MainWindow : Window
                 if (force || changed || phone != null || connectionProblem != msg) await Disconnect(msg);
                 return;
             }
-            if (!force && phone != null && target == selected && !changed) return;
-            if (phone != null && !force && target == selected) { RenderPage(); return; }
+            bool due = page == Page.Overview && DateTime.Now - updated > TimeSpan.FromSeconds(45);
+            if (!force && !due && phone != null && target == selected && !changed) return;
+            if (phone != null && !force && !due && target == selected) { RenderPage(); return; }
             selected = target;
             var result = await Devices.DescribeAsync(target, timeout.Token);
             if (Busy || demo || closing || generation != version) return;
@@ -189,7 +190,10 @@ internal sealed partial class MainWindow : Window
         catch (Exception ex) when (!closing)
         {
             if (!demo && !Busy && generation == version)
-                await Disconnect(ex is System.Net.Sockets.SocketException ? "无法连接设备服务，请查看连接帮助。" : Failure(ex), true);
+            {
+                string message = ex is System.Net.Sockets.SocketException ? "无法连接设备服务，请查看连接帮助。" : Failure(ex);
+                if (connectionProblem != message || phone != null || force) await Disconnect(message, true);
+            }
         }
         catch (Exception) when (closing) { }
         finally { scanning = false; }
@@ -208,7 +212,7 @@ internal sealed partial class MainWindow : Window
     private void ResetViews()
     {
         reveal = false; applications = null; entries = null; directory = "/";
-        searchTerm = ""; appScope = 0; backupStatus = null;
+        searchTerm = ""; appScope = 0; fileIndex = 0; backupStatus = null; ClearIcons();
     }
 
     private async void SelectDevice(Target? target, bool example)
@@ -266,6 +270,7 @@ internal sealed partial class MainWindow : Window
     private void RenderPage()
     {
         if (closing) return;
+        iconLoad?.Cancel();
         Background = Brush(CanvasColor);
         Control view = page switch
         {

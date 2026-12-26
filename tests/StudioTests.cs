@@ -44,6 +44,57 @@ public class StudioTests
     }
 
     [AvaloniaFact]
+    public async Task SearchAndCategoryFilterWorkTogether()
+    {
+        var window = new MainWindow(true, false);
+        window.Show();
+        try
+        {
+            await window.Navigate(MainWindow.Page.Apps);
+            window.UpdateLayout();
+            var box = window.GetVisualDescendants().OfType<TextBox>().Single();
+            box.Text = "ORBIT";
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+            window.UpdateLayout();
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "共 1 个应用");
+            var system = window.GetVisualDescendants().OfType<Button>()
+                .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "系统");
+            system.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "没有匹配的应用");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DeviceDialogDisablesBackgroundAndCanBeDismissed()
+    {
+        var window = new MainWindow(true, false);
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            Button Named(string name) => window.GetVisualDescendants().OfType<Button>()
+                .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == name);
+            var trigger = Named("切换设备");
+            trigger.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.False(trigger.IsEffectivelyEnabled);
+            Named("取消").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.True(trigger.IsEffectivelyEnabled);
+        }
+        finally { window.Close(); }
+    }
+
+    [Fact]
+    public async Task NeverUninstallSystemApplications()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Devices.UninstallAsync(Examples.Phone.Target, Examples.Apps.First(a => !a.User), CancellationToken.None));
+    }
+
+    [AvaloniaFact]
     public async Task DemoRendersEveryPage()
     {
         var window = new MainWindow(true, false);

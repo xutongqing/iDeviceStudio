@@ -23,6 +23,13 @@
     <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Opacity" Value="0.74"/>
     </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Opacity" Value="0.52"/>
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#3974F8"/>
+    </Style>
     <Style Selector="TextBox">
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
