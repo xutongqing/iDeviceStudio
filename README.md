@@ -1,0 +1,61 @@
+<div align="center">
+  <img src="src/iDeviceStudio/Assets/Studio.png" width="84" alt="iDeviceStudio 图标">
+  <h1>iDeviceStudio</h1>
+  <p>在电脑上管理 iPhone，查看设备状态、实时投屏、导出文件与备份数据。</p>
+  <p><a href="https://github.com/xutongqing/iDeviceStudio/releases">下载预览版</a> · <a href="#连接手机">连接手机</a> · <a href="#从源码运行">从源码运行</a> · <a href="https://github.com/xutongqing/iDeviceStudio/actions/workflows/desktop.yml">构建与测试</a></p>
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/Overview-Dark.png">
+  <img src="docs/Overview-Light.png" alt="演示设备的概览页面，包括设备信息、存储空间和电池状态">
+</picture>
+
+## 快速体验
+
+在 [Releases](https://github.com/xutongqing/iDeviceStudio/releases) 选择与电脑匹配的压缩包，完整解压后运行。程序自带 .NET 运行时。没有手机时，点击首页的 **体验演示** 即可浏览示例数据。退出演示后恢复设备检测。
+
+| 电脑 | 下载文件 | 启动方式 |
+| --- | --- | --- |
+| Mac · Apple 芯片 | `iDeviceStudio-osx-arm64.zip` | 使用 macOS 自带的归档实用工具解压，将 `iDeviceStudio.app` 拖到「应用程序」 |
+| Windows · x64 | `iDeviceStudio-win-x64.zip` | 打开解压目录中的 `iDeviceStudio.exe` |
+| Linux · x64 | `iDeviceStudio-linux-x64.tar.gz` | 解压后在桌面会话中运行 `./iDeviceStudio/iDeviceStudio`，需有中文字体和 X11 或 XWayland |
+
+预览版的 Windows 程序未签名。Mac 程序使用本地签名，未经 Apple 公证。可用同一版本的 `SHA256SUMS.txt` 校验压缩包。跨平台构建和离线测试不覆盖真机兼容性，重要数据请保留独立副本。
+
+## 连接手机
+
+1. 用数据线连接并解锁 iPhone。在 macOS 访达或 Windows 的 Apple 设备应用中确认信任。Linux 请确保 usbmuxd 正在运行并已完成设备配对。
+2. 等待概览更新。如果电脑能看到多条连接，点左上角的设备卡片，按连接方式和设备标识末六位选择。使用 Wi-Fi 前请先在电脑上为已配对设备启用 Wi-Fi 同步，并保持两端处于同一网络。
+3. 在左侧切换功能。序列号和 UDID 默认遮盖，复制按钮会把完整值写入剪贴板。
+
+| 页面 | 可以做什么 |
+| --- | --- |
+| 设备概览 | 查看机型、系统、存储和电池。未能读取的数值显示为空或提示。 |
+| 实时投屏 | 手动开始和停止，在电脑上保存原格式截图和无声 MP4。切换页面会结束投屏。 |
+| 应用管理 | 按名称或 Bundle ID 查找，区分用户和系统应用，按大小排序。安装签名 IPA、卸载用户应用前需确认。 |
+| 文件浏览 | 浏览 iOS 开放的 AFC 媒体目录，将单个文件或整个目录导出到新文件夹。 |
+| 本地备份 | 预检可用空间和加密设置，再创建独立的完整备份。沿用手机现有加密状态。当前不提供恢复操作。 |
+
+<img src="docs/Mirror-Dark.png" width="49%" alt="深色投屏工作区，显示本地示例画面"> <img src="docs/Apps-Light.png" width="49%" alt="浅色应用管理，使用演示数据">
+
+Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接目标手机。Wi-Fi 及其他平台使用 Instruments，可能需要开启开发者模式并挂载对应版本的开发者镜像。录像还需要可执行的 FFmpeg 和 libx264。演示模式替换了设备数据与投屏画面，不会对手机执行操作。
+
+## 从源码运行
+
+需要 .NET 8 SDK 8.0.400 或更新的 8.0 SDK。在仓库根目录执行以下命令。
+
+```sh
+dotnet msbuild scripts/restore.proj
+dotnet test -c Release
+dotnet run -c Release --project src/iDeviceStudio -- --demo
+```
+
+去掉 `-- --demo` 即可检测设备。第一条命令从 [iMobileDevice.Managed 1.0.0-beta.1](https://github.com/xutongqing/imobiledevice-net/releases/tag/v1.0.0-beta.1) 下载 NuGet 包并核对固定的 SHA-256。无需检出协议库或配置 GitHub 令牌。
+
+针对已解锁、已配对且只连接一台 USB iPhone 的环境，可设置环境变量 `STUDIO_USB_TEST=1` 后运行 `dotnet test --filter FullyQualifiedName~HardwareTests`。此测试只读设备概况、应用清单和媒体根目录，不执行安装、卸载、投屏或备份。
+
+## 本地打包
+
+使用 Python 3.9 或更高版本，在对应平台执行 `python3 scripts/package.py osx-arm64`、`python scripts/package.py win-x64` 或 `python3 scripts/package.py linux-x64`。在 `artifacts/` 中取出压缩包。Mac 的签名验证会在打包和解压后各执行一次。
+
+界面基于 Avalonia 和 Inter 字体。设备协议来自 [iMobileDevice.Managed](https://github.com/xutongqing/imobiledevice-net/tree/v1.0.0-beta.1/iMobileDevice.Managed)，随包以独立程序集提供。第三方声明见发行包中的 `licenses` 目录，Mac 位于 `Contents/Resources/licenses`。
