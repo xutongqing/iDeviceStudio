@@ -133,8 +133,10 @@ public class StudioTests
         window.Show();
         try
         {
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
             foreach (var page in Enum.GetValues<MainWindow.Page>())
             {
+                window.RequestedThemeVariant = theme;
                 await window.Navigate(page);
                 window.UpdateLayout();
                 var buttons = window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible)
@@ -149,7 +151,7 @@ public class StudioTests
                 {
                     Directory.CreateDirectory(destination);
                     using var frame = window.CaptureRenderedFrame();
-                    frame!.Save(Path.Combine(destination, $"{page}-Small.png"));
+                    frame!.Save(Path.Combine(destination, $"{page}-Small-{theme}.png"));
                 }
             }
         }

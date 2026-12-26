@@ -47,6 +47,34 @@ public class DesignTests
                 Readable(window.Muted, window.Soft);
                 Readable(window.Good, window.Surface);
                 Readable(window.Accent, window.Tint);
+                Readable(window.Accent, window.Surface);
+                Readable(window.Good, window.Positive);
+                Readable(window.Violet, window.Lavender);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task SearchHintsUseTheSameContrastAsSecondaryText()
+    {
+        var window = new MainWindow(true, false);
+        window.Show();
+        try
+        {
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            foreach (var page in new[] { MainWindow.Page.Files, MainWindow.Page.Help, MainWindow.Page.Apps })
+            {
+                window.RequestedThemeVariant = theme;
+                await window.Navigate(page);
+                window.UpdateLayout();
+                var input = window.GetVisualDescendants().OfType<TextBox>().Single();
+                var hint = input.GetVisualDescendants().OfType<TextBlock>()
+                    .Single(t => t.IsEffectivelyVisible && t.Text == input.Watermark);
+                Assert.Equal(1, hint.Opacity);
+                var text = Assert.IsAssignableFrom<ISolidColorBrush>(hint.Foreground);
+                var background = Assert.IsAssignableFrom<ISolidColorBrush>(input.Background);
+                Readable(text.Color.ToString(), background.Color.ToString());
             }
         }
         finally { window.Close(); }
