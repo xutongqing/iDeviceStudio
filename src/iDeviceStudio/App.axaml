@@ -7,7 +7,7 @@
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Padding" Value="14,9"/>
+      <Setter Property="Padding" Value="14,8"/>
       <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -25,10 +25,19 @@
     </Style>
     <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Opacity" Value="0.52"/>
+      <Setter Property="Opacity" Value="0.68"/>
     </Style>
     <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#2F67E8"/>
+      <Setter Property="Background" Value="#285FE6"/>
+    </Style>
+    <Style Selector="Button.soft:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#20798095"/>
+    </Style>
+    <Style Selector="Button.remove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#33F5546A"/>
+    </Style>
+    <Style Selector="Button.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#266392ED"/>
     </Style>
     <Style Selector="TextBox">
       <Setter Property="CornerRadius" Value="10"/>

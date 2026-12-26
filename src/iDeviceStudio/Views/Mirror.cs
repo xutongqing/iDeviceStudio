@@ -19,11 +19,24 @@ internal sealed partial class MainWindow
         bool streaming = mirrorStop != null;
         var stage = new Panel { ClipToBounds = true };
         liveImage = new Image { Stretch = Avalonia.Media.Stretch.Uniform, Source = frameBitmap };
+        if (frameBitmap == null)
+        {
+            var ripples = new Panel { Width = 520, Height = 520 };
+            foreach (var diameter in new[] { 350, 450, 550, 650 })
+            {
+                ripples.Children.Add(new Avalonia.Controls.Shapes.Ellipse
+                {
+                    Width = diameter, Height = diameter, StrokeThickness = 1,
+                    Stroke = Brush("#16CCDEFF")
+                }.Place(Center));
+            }
+            stage.Children.Add(new Viewbox { Child = ripples, ClipToBounds = false, Stretch = Avalonia.Media.Stretch.UniformToFill });
+        }
         if (demo)
         {
             var screen = new Panel();
             screen.Children.Add(ArtImage("Spectrum", 526));
-            screen.Children.Add(Box(null, "#3412204A", 0));
+            screen.Children.Add(Box(null, "#2612204A", 0));
             var island = Box(null, "#05060E", 24).Place(Center, VerticalAlignment.Top).Pad(0, 10);
             island.Width = 76; island.Height = 19;
             screen.Children.Add(island);
@@ -33,18 +46,31 @@ internal sealed partial class MainWindow
             var handle = Box(null, White, 3).Place(Center, VerticalAlignment.Bottom).Pad(0, 0, 0, 9);
             handle.Width = 78; handle.Height = 3;
             screen.Children.Add(handle);
+            Control Shortcut(string symbol) => Box(Glyph(symbol, White, 17), "#65040C25", 20, 10);
+            screen.Children.Add(Columns("Auto,*,Auto", Shortcut("bolt"), new Border(), Shortcut("camera"))
+                .Place(HorizontalAlignment.Stretch, VerticalAlignment.Bottom).Pad(20, 0, 20, 28));
             screen.Width = 242; screen.Height = 526;
             var display = Box(screen, "#080B16", 32);
             display.ClipToBounds = true;
             var shell = Box(display, "#090E1E", 39, 7);
-            shell.BorderThickness = new(2); shell.BorderBrush = Brush("#667698");
-            stage.Children.Add(new Viewbox { Child = shell, Margin = new(25) });
+            shell.BorderThickness = new(2.5);
+            shell.BorderBrush = new LinearGradientBrush
+            {
+                StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(1, .85, RelativeUnit.Relative),
+                GradientStops =
+                {
+                    new(Color.Parse("#D6E3FF"), 0), new(Color.Parse("#60709A"), .23),
+                    new(Color.Parse("#E9EDFF"), .65), new(Color.Parse("#596C97"), 1)
+                }
+            };
+            shell.BoxShadow = BoxShadows.Parse("0 12 28 0 #80121A40");
+            stage.Children.Add(new Viewbox { Child = shell, ClipToBounds = false, Margin = new(32) });
         }
         else if (streaming && frameBitmap != null) stage.Children.Add(liveImage.Pad(12, 12, 12, 12));
         else
         {
-            var hint = Stack(18, ArtImage("Mini", 190).Place(Center),
-                Text(streaming ? "正在等待第一帧…" : "开启投屏后，画面将在这里显示", 14, "#BDCAE4"));
+            var hint = Stack(24, ArtImage("Mini", Compact ? 230 : 284).Place(Center),
+                Text(streaming ? "正在等待第一帧…" : "开启投屏后，画面将在这里显示", 14, "#F4F7FF"));
             stage.Children.Add(hint.Place(Center));
         }
 
@@ -54,14 +80,41 @@ internal sealed partial class MainWindow
             Record, recording == null ? "soft" : "danger");
         start.IsEnabled = !demo;
         photo.IsEnabled = video.IsEnabled = !saving && mirror != null;
+        start.Height = Compact ? 40 : 44;
+        photo.Height = video.Height = Compact ? 36 : 42;
         frameInfo = Text(demo ? "本地示例画面" : mirror?.LatestFrame is { } f ? $"{f.Width} × {f.Height}" : "未接收画面", 13, Muted);
-        var connection = Stack(7, Text(phone?.Model ?? "iPhone", 18, bold: true), frameInfo,
-            Text(demo ? "演示模式不采集设备画面。" : mirrorStatus, 13, Body, wrap: true));
-        var captures = Stack(9, photo.Place(HorizontalAlignment.Stretch), video.Place(HorizontalAlignment.Stretch));
-        var panel = Stack(24, Heading("投屏控制", "cast"), connection,
-            start.Place(HorizontalAlignment.Stretch), captures,
-            Text("画面仅在本机显示。录制无声 MP4 需安装 FFmpeg，截图可直接保存。", 13, Muted, wrap: true));
-        return Columns("*,278", Box(stage, "#101931", 20).Pad(0, 0, 18), Card(Scroll(panel)));
+        var label = recording != null ? "录像中" : demo ? "演示" : frameBitmap != null ? "投屏中" : streaming ? "连接中" : "待机";
+        var badge = recording != null ? Badge(label, White, Red) : frameBitmap != null
+            ? Badge(label, Good, Positive) : Badge(label, Accent, Tint);
+        var title = Columns("*,Auto", PanelTitle("投屏控制", "cast"), badge);
+        var device = Columns("Auto,*", ArtImage("Mini", 52), Stack(4,
+            Text(phone?.Model ?? "iPhone", 16, bold: true), frameInfo).Place(HorizontalAlignment.Stretch).Pad(12, 0));
+        var detail = Text(demo ? "演示模式只展示示例画面。连接 iPhone 后即可投屏。" : mirrorStatus, 13, Body, wrap: true);
+        detail.LineHeight = 20;
+        var primary = Card(Stack(Gap, title, device, detail, start.Place(HorizontalAlignment.Stretch)));
+        var capture = Card(Stack(12, PanelTitle("画面采集", "camera", Violet, Lavender).Pad(0, 0, 0, 4),
+            photo.Place(HorizontalAlignment.Stretch), video.Place(HorizontalAlignment.Stretch),
+            Text("截图保留原始格式。录制无声 MP4 需要带 libx264 的 FFmpeg。", 13, Muted, wrap: true)));
+        var privacy = Columns("Auto,*", Glyph("shield", Good, 17).Place(Center, VerticalAlignment.Top),
+            Text("画面仅在本机显示，离开本页将停止投屏。", 13, Muted, wrap: true).Pad(8, 0));
+        var control = Stack(Gap, primary, capture, privacy.Pad(8, 2, 8));
+        var backdrop = Box(stage, "#10152A", 20);
+        backdrop.ClipToBounds = true;
+        backdrop.Background = new RadialGradientBrush
+        {
+            Center = new(.52, .48, RelativeUnit.Relative),
+            GradientOrigin = new(.52, .48, RelativeUnit.Relative),
+            RadiusX = new(.71, RelativeUnit.Relative), RadiusY = new(.74, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new(Color.Parse(Dark ? "#445BAB" : "#839EFF"), 0),
+                new(Color.Parse(Dark ? "#202E58" : "#3D5192"), .52),
+                new(Color.Parse(Dark ? "#11172C" : "#1C294F"), 1)
+            }
+        };
+        backdrop.BorderBrush = Brush("#227C93DD");
+        backdrop.BorderThickness = new(1);
+        return Columns(Compact ? "*,252" : "*,292", backdrop.Pad(0, 0, Gap), Scroll(control));
     }
 
     private async void ToggleMirror()

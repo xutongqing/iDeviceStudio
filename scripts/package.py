@@ -47,7 +47,7 @@ assert any(licenses.glob("iMobileDevice.Managed-*"))
 if mac:
     info = dict(CFBundleExecutable=name, CFBundleName=name, CFBundleDisplayName=name,
                 CFBundleIdentifier="io.github.xutongqing.iDeviceStudio", CFBundlePackageType="APPL",
-                CFBundleShortVersionString="0.1.0", CFBundleVersion="2", CFBundleIconFile="Studio.icns",
+                CFBundleShortVersionString="0.1.0", CFBundleVersion="3", CFBundleIconFile="Studio.icns",
                 NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 NSCameraUsageDescription="通过 USB 读取所选 iPhone 的投屏画面。",
                 NSLocalNetworkUsageDescription="访问通过 Wi-Fi 与这台 Mac 配对的设备。")

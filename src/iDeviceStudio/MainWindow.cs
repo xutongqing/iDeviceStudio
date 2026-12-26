@@ -18,7 +18,9 @@ internal sealed partial class MainWindow : Window
     private Target[] targets = [];
     private Target? selected;
     private Phone? phone;
-    private bool demo, reveal, scanning, closing;
+    private bool demo, reveal, scanning, closing, renderedCompact;
+    private Action? dismissDialog;
+
     private string? connectionProblem;
     private Page page;
     private int generation;
@@ -30,7 +32,7 @@ internal sealed partial class MainWindow : Window
     private static readonly string PrefFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "iDeviceStudio", "theme.txt");
 
-    public MainWindow(bool demo = false, bool savePreferences = true)
+    public MainWindow(bool demo = false, bool savePreferences = true, bool autoDetect = true)
     {
         this.savePreferences = savePreferences;
         Title = "iDeviceStudio";
@@ -57,15 +59,30 @@ internal sealed partial class MainWindow : Window
         Content = root;
         overlay.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ContentControl.ContentProperty) main.IsEnabled = overlay.Content == null;
+            if (e.Property != ContentControl.ContentProperty) return;
+            main.IsEnabled = overlay.Content == null;
+            if (main.IsEnabled) dismissDialog = null;
         };
-        SizeChanged += (_, _) => FitHero();
+        SizeChanged += (_, _) =>
+        {
+            if (IsVisible && Compact != renderedCompact) RenderPage();
+            else FitHero();
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape && dismissDialog is { } dismissAction)
+            {
+                e.Handled = true;
+                dismissAction();
+            }
+        };
         dismiss.Tick += (_, _) => { toast.Content = null; dismiss.Stop(); };
         poll.Tick += async (_, _) => await Scan(false);
         ActualThemeVariantChanged += (_, _) => { if (IsVisible) RenderPage(); };
         Opened += async (_, _) =>
         {
             RenderPage();
+            if (!autoDetect) return;
             poll.Start();
             if (!this.demo) await Scan(true);
         };
@@ -89,8 +106,9 @@ internal sealed partial class MainWindow : Window
 
     private void SetTheme(ThemeVariant theme)
     {
+        var previous = ActualThemeVariant;
         RequestedThemeVariant = theme;
-        RenderPage();
+        if (previous == ActualThemeVariant) RenderPage();
         if (!savePreferences) return;
         try
         {
@@ -109,15 +127,19 @@ internal sealed partial class MainWindow : Window
 
     private void ShowDialogBox(string title, string details, Control actions)
     {
-        var dialog = Card(Stack(19, Text(title, 20, bold: true), Text(details, 14, Body, wrap: true), actions), 28);
+        var description = Text(details, 14, Body, wrap: true);
+        description.LineHeight = 22;
+        var dialog = Card(Stack(16, Text(title, 21, bold: true, wrap: true),
+            new ScrollViewer { Content = description, MaxHeight = 200 }, actions), 28);
         dialog.Width = 440;
-        overlay.Content = Box(dialog.Place(Center), "#66111D35", 0);
+        overlay.Content = Box(dialog.Place(Center), Veil, 0);
     }
 
     private Task<bool> Confirm(string title, string details, string yes, bool destructive = false)
     {
         var promise = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Finish(bool result) { overlay.Content = null; promise.TrySetResult(result); }
+        dismissDialog = () => Finish(false);
         ShowDialogBox(title, details, Line(10, Button("取消", "", () => Finish(false), "soft"),
             Button(yes, "", () => Finish(true), destructive ? "danger" : "primary")).Place(Right));
         return promise.Task;
@@ -134,7 +156,7 @@ internal sealed partial class MainWindow : Window
         var dialog = Card(Stack(16, Text(title, 17, bold: true), jobText,
             new ProgressBar { IsIndeterminate = true, Height = 4, Foreground = Brush(Blue) }, cancel.Place(Right)));
         dialog.Width = 380;
-        overlay.Content = Box(dialog.Place(Center), "#66111D35", 0);
+        overlay.Content = Box(dialog.Place(Center), Veil, 0);
         try { await operation(cts.Token); return true; }
         catch (OperationCanceledException) { Toast("已取消或等待超时，请刷新确认设备状态"); }
         catch (Exception ex) { Toast(Failure(ex)); }
@@ -212,7 +234,7 @@ internal sealed partial class MainWindow : Window
     private void ResetViews()
     {
         reveal = false; applications = null; entries = null; directory = "/";
-        searchTerm = ""; appScope = 0; fileIndex = 0; backupStatus = null; ClearIcons();
+        searchTerm = fileSearch = ""; appScope = 0; appIndex = fileIndex = 0; backupStatus = null; ClearIcons();
     }
 
     private async void SelectDevice(Target? target, bool example)
@@ -232,6 +254,7 @@ internal sealed partial class MainWindow : Window
 
     private void Choose()
     {
+        dismissDialog = () => overlay.Content = null;
         var options = Stack(8);
         void Pick(Target? target, bool example) { overlay.Content = null; SelectDevice(target, example); }
         if (!demo)
@@ -240,7 +263,10 @@ internal sealed partial class MainWindow : Window
                     t == selected ? "active" : "soft").Place(HorizontalAlignment.Stretch));
         options.Children.Add(Button(demo ? "退出演示并检测设备" : "体验演示模式", "phone", () => Pick(null, !demo), "link"));
         options.Children.Add(Button("取消", "", () => overlay.Content = null, "soft").Place(Right));
-        ShowDialogBox("切换设备", demo ? "演示模式使用本地示例数据。" : "请按连接方式和设备标识末六位选择。", new ScrollViewer { Content = options, MaxHeight = 340 });
+        var hint = demo ? "演示模式使用本地示例数据。" : targets.Length == 0
+            ? "暂未发现设备。请连接并解锁 iPhone，或先体验演示模式。"
+            : "请按连接方式和设备标识末六位选择。";
+        ShowDialogBox("切换设备", hint, new ScrollViewer { Content = options, MaxHeight = 340 });
     }
 
     internal async Task Navigate(Page destination, bool refresh = false)
@@ -271,55 +297,77 @@ internal sealed partial class MainWindow : Window
     {
         if (closing) return;
         iconLoad?.Cancel();
+        renderedCompact = Compact;
+        hero = null; illustration = null;
         Background = Brush(CanvasColor);
         Control view = page switch
         {
             Page.Mirror => MirrorView(), Page.Apps => ApplicationsView(), Page.Files => FilesView(),
             Page.Backup => BackupView(), Page.Help => HelpView(), _ => Overview()
         };
-        var tools = Line(10);
+        var tools = Line(8);
         if (demo) tools.Children.Add(Button("退出演示", "close", () => SelectDevice(null, false), "surface"));
-        if (page != Page.Mirror) tools.Children.Add(Button("", "refresh", Refresh, "surface", "刷新", 19));
-        var header = Columns("*,Auto", Text(Labels[(int)page], 25, bold: true), tools);
-        var body = Rows("Auto,*", header.Pad(0, 0, 0, 22), view).Pad(30, 26, 30, 28);
+        if (page is not (Page.Mirror or Page.Help))
+            tools.Children.Add(Button("", "refresh", Refresh, "surface", "刷新", 18));
+        if (page == Page.Apps)
+            tools.Children.Add(Button("安装 IPA", "plus", Install, "primary"));
+        var header = Columns("*,Auto", Text(Labels[(int)page], Compact ? 23 : 26, bold: true), tools);
+        header.MinHeight = 36;
+        var margin = Compact ? 20 : 28;
+        var body = Rows("Auto,*", header.Pad(0, 0, 0, Compact ? 14 : 20), view)
+            .Pad(margin, Compact ? 16 : 24, margin, Compact ? 16 : 24);
         body.MaxWidth = 1320;
-        main.Content = Columns("218,*", Sidebar(), body);
+        main.Content = Columns(Compact ? "204,*" : "224,*", Sidebar(), body);
     }
 
     private Control Sidebar()
     {
-        var brand = Line(10, ArtImage("Studio", 36), Text("iDeviceStudio", 18, bold: true)).Pad(8, 0, 0, 32);
+        var brand = Line(10, ArtImage("Studio", 36), Text("iDeviceStudio", 18, bold: true));
         var device = Button("", "", Choose, "soft", "切换设备");
         device.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         device.Padding = new(12);
         device.CornerRadius = new(14);
         string status = demo ? "演示模式" : phone == null ? "等待连接" : phone.Target.Link + " 已连接";
-        var dot = new Border { Width = 6, Height = 6, CornerRadius = new(4),
-            Background = Brush(demo ? Blue : phone == null ? Muted : Green) };
-        device.Content = Columns("Auto,*,Auto", ArtImage("Mini", 42),
-            Stack(4, Text(phone?.Model ?? "选择设备", 13, bold: true), Line(6, dot, Text(status, 12, Muted))).Pad(10, 0, 4),
-            Glyph("switch", Muted, 16));
-        var nav = Stack(5, brand, device.Place(HorizontalAlignment.Stretch).Pad(0, 0, 0, 20));
+        var dot = new Border { Width = 7, Height = 7, CornerRadius = new(4),
+            Background = Brush(demo ? Accent : phone == null ? Muted : Green) };
+        var model = Text(phone?.Model ?? "选择设备", 13, bold: true);
+        ToolTip.SetTip(model, phone?.Model ?? "选择设备");
+        device.Content = Columns("Auto,*,Auto", ArtImage("Mini", 46),
+            Stack(5, model, Line(6, dot, Text(status, 12, Muted))).Pad(10, 0, 4), Glyph("switch", Muted, 16));
+        var nav = Stack(4, brand.Pad(6, 0, 0, Compact ? 18 : 24),
+            device.Place(HorizontalAlignment.Stretch).Pad(0, 0, 0, Compact ? 14 : 22));
         Button Item(Page p)
         {
             bool active = p == page;
-            var b = Button(Labels[(int)p], Symbols[(int)p], async () => await Navigate(p), active ? "active" : "", size: 19);
-            b.HorizontalContentAlignment = Left; b.Height = 44; b.Padding = new(16, 0);
-            ((StackPanel)b.Content!).Spacing = 13;
+            var b = Button(Labels[(int)p], Symbols[(int)p], async () => await Navigate(p), active ? "active" : "nav", size: 20);
+            var content = (StackPanel)b.Content!;
+            content.Spacing = 12;
+            var mark = Box(null, active ? Accent : "Transparent", 2);
+            mark.Width = 3;
+            mark.Height = 19;
+            b.Content = null;
+            b.Content = Line(12, mark, content);
+            b.HorizontalContentAlignment = Left;
+            b.Height = Compact ? 40 : 44;
+            b.Padding = new(4, 0);
             return b.Place(HorizontalAlignment.Stretch);
         }
-        nav.Children.Add(Text("工作台", 12, Muted, true).Pad(14, 0, 0, 6));
-        foreach (var p in new[] { Page.Overview, Page.Mirror, Page.Apps, Page.Files, Page.Backup }) nav.Children.Add(Item(p));
-        var themes = new UniformGrid { Columns = 3 };
-        foreach (var (mode, icon, tip) in new[] { (ThemeVariant.Light, "sun", "浅色"), (ThemeVariant.Dark, "moon", "深色"), (ThemeVariant.Default, "screen", "跟随系统") })
+        void Group(string title, params Page[] pages)
         {
-            var b = Button("", icon, () => SetTheme(mode), mode == RequestedThemeVariant ? "surface" : "", tip);
-            b.CornerRadius = new(8);
-            themes.Children.Add(b.Place(HorizontalAlignment.Stretch));
+            nav.Children.Add(Text(title, 12, Muted, true).Pad(18, pages[0] == Page.Overview ? 0 : Gap, 0, 4));
+            foreach (var p in pages) nav.Children.Add(Item(p));
         }
-        var footer = Stack(16, Item(Page.Help), Divider(), Box(themes, Soft, 11, 4));
-        var side = Box(Rows("*,Auto", Scroll(nav), footer), Surface, 0);
-        side.Padding = new(16, 27, 16, 21); side.BorderBrush = Brush(Rule); side.BorderThickness = new(0, 0, 1, 0);
+        Group("我的设备", Page.Overview, Page.Mirror);
+        Group("内容与数据", Page.Apps, Page.Files, Page.Backup);
+        Button Theme(ThemeVariant mode, string icon, string tip) =>
+            Button("", icon, () => SetTheme(mode), mode == RequestedThemeVariant ? "selected" : "", tip, 18);
+        var themes = Segments(Theme(ThemeVariant.Light, "sun", "浅色"), Theme(ThemeVariant.Dark, "moon", "深色"),
+            Theme(ThemeVariant.Default, "screen", "跟随系统"));
+        var footer = Stack(Compact ? 8 : 12, Item(Page.Help), Divider(), themes);
+        var side = Box(Rows("*,Auto", Scroll(nav), footer), Dark ? "#171C28" : Surface, 0);
+        side.Padding = new(Compact ? 12 : 16, Compact ? 16 : 24, Compact ? 12 : 16, Compact ? 16 : 20);
+        side.BorderBrush = Brush(Rule);
+        side.BorderThickness = new(0, 0, 1, 0);
         return side;
     }
 }

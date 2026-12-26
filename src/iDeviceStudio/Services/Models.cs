@@ -78,9 +78,9 @@ internal static class Examples
     ];
 
     public static Entry[] Files(string path) => path == "/"
-        ? SelectFolderEntries(["DCIM", "Downloads", "PhotoData", "Recordings"])
+        ? SelectFolderEntries(["DCIM", "Downloads", "PhotoData", "Recordings", "Books", "Music", "Podcasts", "Documents", "Photos", "Ringtones", "Purchases", "Radio"])
         : [new(path + "/example.txt", "example.txt", false, 24, null)];
 
     private static Entry[] SelectFolderEntries(string[] names) =>
-        names.Select(n => new Entry("/" + n, n, true, 0, null)).ToArray();
+        names.Select((n, i) => new Entry("/" + n, n, true, 0, new DateTimeOffset(2026, 12, 24 - i * 2, 14, 8, 0, TimeSpan.Zero))).ToArray();
 }

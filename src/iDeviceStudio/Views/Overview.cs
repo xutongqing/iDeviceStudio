@@ -10,7 +10,7 @@ internal sealed partial class MainWindow
     private void FitHero()
     {
         if (hero == null || illustration == null) return;
-        double height = Math.Clamp(ClientSize.Height - 506, 224, 332);
+        double height = Compact ? Math.Clamp(ClientSize.Height - 412, 208, 256) : Math.Clamp(ClientSize.Height - 496, 220, 332);
         hero.Height = height;
         illustration.Height = Math.Min(height, (ClientSize.Width - 563) * .635);
     }
@@ -25,12 +25,12 @@ internal sealed partial class MainWindow
         if (phone is { } p)
         {
             intro.Children.Add(Badge(demo ? "演示设备" : "已连接", demo ? Accent : Good,
-                Dark ? "#99243853" : "#CFFFFFFF"));
-            intro.Children.Add(Text(p.Model, 35, bold: true).Pad(0, 12, 0, 6));
+                demo ? (Dark ? "#1F3153" : "#EDFFFFFF") : Positive));
+            intro.Children.Add(Text(p.Model, Compact ? 30 : 37, bold: true).Pad(0, 12, 0, 6));
             intro.Children.Add(Line(11, Text("iOS " + p.Version, 15, Body), Text("·", 16, Muted),
                 Line(6, Glyph(p.Target.Wifi ? "wifi" : "usb", Body, 16), Text(p.Target.Link + " 连接", 14, Body))));
             intro.Children.Add(Line(12, Button("实时投屏", "cast", async () => await Navigate(Page.Mirror), "primary"),
-                Button("应用管理", "apps", async () => await Navigate(Page.Apps), "surface")).Pad(0, 26));
+                Button("应用管理", "apps", async () => await Navigate(Page.Apps), "surface")).Pad(0, Compact ? 18 : 28));
         }
         else
         {
@@ -41,8 +41,8 @@ internal sealed partial class MainWindow
                 targets.Length > 0 ? Button("选择设备", "phone", Choose, "primary") : Button("重新检测", "refresh", Refresh, "primary"),
                 Button("体验演示", "screen", () => SelectDevice(null, true), "surface")).Pad(0, 25));
         }
-        scene.Children.Add(intro.Place(Left).Pad(34, 0, 310));
-        var banner = Box(scene, Tint, 21);
+        scene.Children.Add(intro.Place(Left).Pad(Compact ? 24 : 36, 0, 312));
+        var banner = Box(scene, Tint, 20);
         banner.ClipToBounds = true;
         hero = banner;
         illustration = devices;
@@ -55,9 +55,9 @@ internal sealed partial class MainWindow
         var banner = Hero();
         if (phone is not { } p)
         {
-            var guide = Stack(18, banner);
+            var guide = Stack(Gap, banner);
             if (connectionProblem != null) guide.Children.Add(Notice("连接提示", connectionProblem));
-            var steps = Stack(0, Columns("*,Auto", Heading("首次连接", "usb"),
+            var steps = Stack(0, Columns("*,Auto", PanelTitle("首次连接", "usb"),
                 Button("连接帮助", "chevron", async () => await Navigate(Page.Help), "link")));
             int step = 0;
             foreach (var (title, description) in new[]
@@ -76,9 +76,9 @@ internal sealed partial class MainWindow
             return Scroll(guide);
         }
 
-        var details = Stack(0, Columns("*,Auto", Heading("设备信息", "info"),
-            Button("", reveal ? "eye" : "hide", () => { reveal = !reveal; RenderPage(); }, "", reveal ? "隐藏设备标识" : "显示设备标识")));
-        void Field(string name, string value, bool secret = false)
+        var details = Stack(0, Columns("*,Auto", PanelTitle("设备信息", "phone"),
+            Button("", reveal ? "eye" : "hide", () => { reveal = !reveal; RenderPage(); }, "", reveal ? "隐藏设备标识" : "显示设备标识")).Pad(0, 0, 0, Compact ? 4 : 8));
+        void Field(string icon, string name, string value, bool secret = false)
         {
             string shown = secret && !reveal && value.Length > 4 ? "•••• •••• " + value[^4..] : value;
             var label = Text(shown, 14, Ink, true);
@@ -88,30 +88,31 @@ internal sealed partial class MainWindow
                 try { if (Clipboard != null) { await Clipboard.SetTextAsync(value); Toast("已复制" + name); } }
                 catch (Exception) { Toast("无法访问剪贴板"); }
             }, tip: "复制完整" + name, size: 15) : new Border();
-            var row = Columns("86,*,Auto", Text(name, 14, Muted), label.Place(Right), copy);
-            row.Height = 48;
+            var row = Columns("96,*,Auto", Line(8, Glyph(icon, Muted, 16), Text(name, 14, Muted)), label.Place(Right), copy);
+            row.Height = Compact ? 40 : 46;
             details.Children.Add(row);
         }
-        Field("设备名称", p.Name);
-        Field("系统版本", $"iOS {p.Version} ({p.Build})");
-        Field("产品型号", p.Product);
+        Field("phone", "设备名称", p.Name);
+        Field("apps", "系统版本", $"iOS {p.Version} ({p.Build})");
+        Field("chip", "产品型号", p.Product);
         details.Children.Add(Divider().Pad(0, 4, 0, 4));
-        Field("序列号", p.Serial, true);
-        Field("UDID", p.Target.Id, true);
-        var updatedAt = demo ? "当前为演示数据" : $"更新于 {updated:HH:mm:ss}";
-        details.Children.Add(Line(6, Glyph("shield", Muted, 15), Text(updatedAt, 12, Muted)).Pad(0, 15));
-        var cards = Columns("1.07*,*", Card(details).Pad(0, 0, 9),
-            Rows("*,Auto", Storage(p.Space).Pad(0, 0, 0, 18), Battery(p)).Pad(9, 0));
-        return Scroll(Stack(19, banner, cards));
+        Field("code", "序列号", p.Serial, true);
+        Field("lock", "UDID", p.Target.Id, true);
+        var updatedAt = demo ? "示例数据" : $"更新于 {updated:HH:mm:ss}";
+        details.Children.Add(Columns("*,Auto", Line(6, Glyph("shield", Muted, 15),
+            Text(reveal ? "标识已显示" : "标识已隐藏", 12, Muted)), Text(updatedAt, 12, Muted)).Pad(0, Compact ? 10 : 16));
+        var cards = Columns("1.07*,*", Card(details).Pad(0, 0, Gap / 2),
+            Rows("*,Auto", Storage(p.Space).Pad(0, 0, 0, Gap), Battery(p)).Pad(Gap / 2, 0));
+        return Scroll(Stack(Gap, banner, cards));
     }
 
     private Control Storage(Space? space)
     {
-        var title = Columns("*,Auto", Heading("存储空间", "disk"),
+        var title = Columns("*,Auto", PanelTitle("存储空间", "disk", Violet, Lavender),
             Text(space == null ? "" : $"共 {Space.Size(space.Total)}", 13, Muted));
         if (space == null) return Card(Stack(32, title, Text("设备未报告可用容量", 14, Muted)));
         var ring = new Panel { Width = 132, Height = 132 };
-        var stats = Stack(16);
+        var stats = Stack(Compact ? 12 : 16);
         double angle = -90;
         void Segment(string label, long count, string color)
         {
@@ -134,12 +135,14 @@ internal sealed partial class MainWindow
             var mark = new Border { Width = 9, Height = 9, CornerRadius = new(3), Background = Brush(color) };
             stats.Children.Add(Columns("Auto,*", Line(8, mark, Text(label, 13, Body)), Text(Space.Size(count), 13, Ink, true).Place(Right)));
         }
-        Segment("数据", space.Data - space.Free, "#427BFA");
-        if (space.System > 0) Segment("系统", space.System, "#9C85FB");
+        Segment("数据", space.Data - space.Free, Dark ? "#619BFF" : "#3974F6");
+        if (space.System > 0) Segment("系统", space.System, Dark ? "#B69AFF" : "#9A79F9");
         Segment("可用", space.Free, Dark ? "#445570" : "#DBE5F6");
         ring.Children.Add(Stack(2, Text(space.Percent + "%", 26, bold: true).Place(Center),
             Text("已使用", 12, Muted).Place(Center)).Place(Center));
-        return Card(Rows("Auto,*", title, Columns("Auto,*", ring, stats.Place(HorizontalAlignment.Stretch).Pad(16, 0)).Pad(0, 20)));
+        var chart = new Viewbox { Child = ring, Height = Compact ? 110 : 132 };
+        return Card(Rows("Auto,*", title, Columns("Auto,*", chart, stats.Place(HorizontalAlignment.Stretch)
+            .Pad(Compact ? 16 : 24, 0)).Pad(0, Gap)));
     }
 
     private Control Battery(Phone p)
@@ -150,18 +153,11 @@ internal sealed partial class MainWindow
         {
             bar.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
             var part = Box(null, i < Math.Round((pct ?? 0) * .32) ? (pct <= 20 ? "#FF9F43" : Green) : Rule, 2);
-            part.Height = 20; part.Margin = new(1.3, 0); Grid.SetColumn(part, i); bar.Children.Add(part);
+            part.Height = Compact ? 16 : 18; part.Margin = new(1.2, 0); Grid.SetColumn(part, i); bar.Children.Add(part);
         }
-        var label = Line(8, Text("电池电量", 16, bold: true));
+        var label = Line(10, PanelTitle("电池电量", "battery", Good, Positive));
         if (p.Charging) label.Children.Add(Line(3, Glyph("bolt", Good, 15), Text("充电中", 12, Good, true)));
-        return Card(Stack(16, Columns("*,Auto", label, Text(pct == null ? "—" : $"{pct}%", 21, bold: true)), bar));
+        return Card(Stack(Gap, Columns("*,Auto", label, Text(pct == null ? "—" : $"{pct}%", 21, bold: true)), bar));
     }
 
-    private Control HelpView() => Scroll(Stack(15,
-        Notice("连接与配对", "先用数据线连接并解锁手机。macOS 在访达中信任设备，Windows 请安装 Apple 设备并启动 Apple Mobile Device Service，Linux 需运行 usbmuxd 并完成配对。", "usb"),
-        Notice("使用 Wi-Fi", "先在电脑上为已配对的设备打开 Wi-Fi 同步。保持两端位于同一网络，在左侧选择系统发现的 Wi-Fi 连接。", "wifi"),
-        Notice("投屏准备", "Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接一部 iPhone。其他方式依赖开发者服务，可能需要开启开发者模式并挂载匹配的开发者镜像。录像需安装含 libx264 的 FFmpeg。", "cast"),
-        Notice("数据与隐私", "投屏画面只显示在本机。序列号和 UDID 默认遮盖，复制时会使用完整值。备份沿用手机现有加密设置，请将文件保存在受保护的本地目录。", "shield"),
-        Line(14, ArtImage("Studio", 42), Stack(3, Text("iDeviceStudio", 16, bold: true),
-            Text("0.1.0 Preview 2    ·    Avalonia  /  iMobileDevice.Managed", 13, Muted))).Pad(8, 9)));
 }
