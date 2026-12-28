@@ -43,6 +43,41 @@ public class InteractionTests
     }
 
     [AvaloniaFact]
+    public async Task IndependentViewerStaysOpenUntilTheHostFinishesStopping()
+    {
+        var host = new MainWindow(true, false, autoDetect: false);
+        host.Show();
+        int stops = 0;
+        var viewer = new MirrorWindow("iPhone XS", host, () => stops++, new Button { Content = "停止投屏" });
+        try
+        {
+            viewer.Show();
+            viewer.SetStats("738 × 1600  ·  45.0 FPS");
+            viewer.UpdateLayout();
+            var pin = viewer.GetVisualDescendants().OfType<CheckBox>().Single();
+            pin.IsChecked = true;
+            Assert.True(viewer.Topmost);
+            await host.Navigate(MainWindow.Page.Files);
+            Assert.True(Shows(viewer, "738 × 1600  ·  45.0 FPS"));
+            Assert.Equal(0, stops);
+            viewer.Close();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.Equal(1, stops);
+            Assert.True(viewer.IsVisible);
+            viewer.ShowStatus("正在恢复 Apple 驱动…");
+            Assert.True(Shows(viewer, "正在恢复 Apple 驱动…"));
+            viewer.Release();
+            Assert.False(viewer.IsVisible);
+            Assert.Equal(1, stops);
+        }
+        finally
+        {
+            if (viewer.IsVisible) viewer.Release();
+            host.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task DirectorySearchSurvivesViewAndThemeButResetsOnOpen()
     {
         var window = new MainWindow(true, false) { Width = 948, Height = 640 };

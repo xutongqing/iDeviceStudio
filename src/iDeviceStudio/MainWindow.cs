@@ -26,7 +26,7 @@ internal sealed partial class MainWindow : Window
     private int generation;
     private CancellationTokenSource? job;
     private TextBlock? jobText;
-    private bool Busy => job != null || overlay.Content != null;
+    private bool Busy => job != null || overlay.Content != null || switchingUsb;
     private DateTime updated;
     private readonly bool savePreferences;
     private static readonly string PrefFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -177,8 +177,7 @@ internal sealed partial class MainWindow : Window
 
     private async Task Scan(bool force, Target? requested = null)
     {
-        // QuickTime temporarily removes this phone from usbmuxd. During the
-        // switch the capture worker handles disconnects and owns recovery.
+        // Ignore the brief re-enumerations at startup and shutdown only.
         if (demo || Busy || scanning || closing || switchingUsb) return;
         scanning = true;
         int version = generation;
@@ -265,6 +264,7 @@ internal sealed partial class MainWindow : Window
 
     private void Choose()
     {
+        if (Busy || closing) return;
         dismissDialog = () => overlay.Content = null;
         var options = Stack(8);
         void Pick(Target? target, bool example) { overlay.Content = null; SelectDevice(target, example); }
@@ -283,7 +283,6 @@ internal sealed partial class MainWindow : Window
     internal async Task Navigate(Page destination, bool refresh = false)
     {
         if (Busy || closing) return;
-        if (page == Page.Mirror && page != destination) await StopMirror();
         if (phone == null && destination is not (Page.Help or Page.Overview))
         {
             Toast("请先连接 iPhone，或在概览中体验演示模式");
@@ -317,6 +316,12 @@ internal sealed partial class MainWindow : Window
             Page.Backup => BackupView(), Page.Help => HelpView(), _ => Overview()
         };
         var tools = Line(8);
+        revealMirror = null;
+        if (page != Page.Mirror && mirrorWindow != null)
+        {
+            revealMirror = Button("显示投屏窗口", "cast", () => mirrorWindow?.Reveal(), "surface");
+            tools.Children.Add(revealMirror);
+        }
         if (demo) tools.Children.Add(Button("退出演示", "close", () => SelectDevice(null, false), "surface"));
         if (page is not (Page.Mirror or Page.Help))
             tools.Children.Add(Button("", "refresh", Refresh, "surface", "刷新", 18));

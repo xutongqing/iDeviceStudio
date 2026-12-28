@@ -10,6 +10,8 @@ internal static class Program
     public static int Main(string[] args)
     {
 #if STUDIO_VIDEO
+        if (OperatingSystem.IsWindows() && args is [SharedQuickTime.Switch or SharedQuickTime.Repair, var device, var nonce])
+            return SharedQuickTime.Run(device, nonce, args[0] == SharedQuickTime.Repair);
         if (OperatingSystem.IsWindows() && args is [UsbDriver.InstallSwitch, var id])
             return (int)UsbDriver.Install(id);
 #endif

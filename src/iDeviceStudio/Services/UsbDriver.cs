@@ -99,11 +99,14 @@ internal static class UsbDriver
             UsbFilter.Attach(node, filters);
             // A busy device may need a physical replug. The caller checks the
             // active stack in either case. Do not restart a hub or the PC.
-            Run("pnputil.exe", "/restart-device", instance);
+            RestartPhone(id);
             return Result.Configured;
         }
         catch (Exception) { return Result.Failed; }
     }
+
+    internal static bool RestartPhone(string id) => UsbFilter.Instance(id) is { } instance &&
+        Run("pnputil.exe", "/restart-device", instance);
 
     private static bool Matches(string path, string hash)
     {
@@ -113,6 +116,9 @@ internal static class UsbDriver
 
     internal static bool VerifyPackage(string folder) =>
         Files.All(f => Matches(Path.Combine(folder, f.Path), f.Sha256));
+
+    internal static bool VerifyLibrary() =>
+        Matches(Path.Combine(AppContext.BaseDirectory, "libusb0.dll"), Files[3].Sha256);
 
     private static bool EnsureService()
     {

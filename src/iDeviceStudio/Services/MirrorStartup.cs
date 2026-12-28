@@ -36,15 +36,19 @@ internal static class MirrorStartup
         Version.TryParse(phone.Version, out var version) && version.Major is > 0 and < 17;
 
     public static async Task<ScreenMirror?> StartAsync(Phone phone, Func<Task<bool>> confirm,
-        Action<string> status, CancellationToken token)
+        Action<string> status, CancellationToken token, string? videoChild = null)
     {
         token.ThrowIfCancellationRequested();
         var options = new MirrorOptions { Transport = phone.Target.Wifi ? MirrorTransport.WiFi : MirrorTransport.Usb };
 #if STUDIO_VIDEO
-        bool quickTime = HasUsbFilter(phone);
+        // Only a prepared child may be used here. Never claim the entire USB
+        // configuration if preparation failed or the user selected screenshots.
+        bool quickTime = videoChild != null && SupportsQuickTime(phone);
+        if (videoChild != null && (!quickTime || FindDecoder() == null))
+            throw new IOException("高清投屏条件已变化，请重新连接。");
         if (OperatingSystem.IsWindows() && (quickTime || SupportsCoreDevice(phone)) && FindDecoder() is { } decoder)
         {
-            status(quickTime ? "正在连接 USB 视频流，手机会短暂重连，请保持解锁…" : "正在连接 USB 视频流…");
+            status(quickTime ? "正在打开独立视频接口，请保持手机解锁…" : "正在连接 USB 视频流…");
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
             startup.CancelAfter(TimeSpan.FromSeconds(quickTime ? 24 : 10));
             try
@@ -52,7 +56,7 @@ internal static class MirrorStartup
                 return await ScreenMirror.StartAsync(phone.Target.Id, options with
                 {
                     Backend = quickTime ? MirrorBackend.QuickTime : MirrorBackend.CoreDevice, Ffmpeg = decoder,
-                    MaxFramesPerSecond = 60, MaxVideoEdge = 1600
+                    MaxFramesPerSecond = 60, MaxVideoEdge = 1600, QuickTimeVideoInstance = videoChild
                 }, startup.Token);
             }
             catch (Exception e) when (!token.IsCancellationRequested && e is NotSupportedException or IOException
@@ -61,6 +65,7 @@ internal static class MirrorStartup
                 or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or InvalidDataException)
             {
                 token.ThrowIfCancellationRequested();
+                if (quickTime) throw new IOException("视频接口连接失败，请重新插线或使用截图模式。", e);
                 status("视频流不可用，正在切换到截图模式…");
             }
         }

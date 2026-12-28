@@ -189,7 +189,7 @@ internal sealed partial class MainWindow
         }
         Step("drive", Accent, Tint, "检查磁盘空间", "选择文件夹后会检查磁盘余量。实际备份大小可能与设备已用空间不同。");
         Step("shield", Good, Positive, "确认加密状态", "备份沿用手机的加密设置。请妥善保管密码，未加密的备份可能包含可直接读取的私人数据。");
-        Step("usb", Violet, Lavender, "保持设备连接", "解锁 iPhone 并按手机提示确认。完成前请勿断开连接。");
+        Step("usb", Violet, Lavender, "保持设备连接", "解锁 iPhone 并按手机提示确认。备份完成前请勿断开连接或启停 USB 投屏。");
         var view = Stack(Gap, banner);
         if (backupStatus != null) view.Children.Add(Notice("上次操作", backupStatus, "backup"));
         view.Children.Add(source);

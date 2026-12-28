@@ -8,6 +8,14 @@ internal enum UsbState { Unavailable, Missing, Reconnect, Ready }
 // Match the exact composite parent. Hardware IDs also match other iPhones.
 internal static class UsbFilter
 {
+    internal static bool IsPublishedInf(string file) =>
+        file.StartsWith("oem", StringComparison.OrdinalIgnoreCase) &&
+        file.EndsWith(".inf", StringComparison.OrdinalIgnoreCase) &&
+        file.Length is > 7 and <= 16 && file[3..^4].All(char.IsAsciiDigit);
+
+    internal static bool IsVideoInterface(string[] ids) =>
+        ids.Contains(@"USB\Class_ff&SubClass_2a&Prot_ff", StringComparer.OrdinalIgnoreCase);
+
     internal static string? Instance(string udid)
     {
         if (udid.Length == 25 && udid[8] == '-') udid = udid.Remove(8, 1);
