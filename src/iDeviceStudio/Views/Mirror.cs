@@ -1,5 +1,6 @@
 using iMobileDevice.Managed.Lockdown;
 using iMobileDevice.Managed.RemoteXpc;
+using System.Runtime.InteropServices;
 
 namespace iDeviceStudio;
 
@@ -129,6 +130,7 @@ internal sealed partial class MainWindow
     private async Task RunMirror(Phone current)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var stats = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         mirrorStop = stop;
         void Status(string message)
         {
@@ -146,12 +148,32 @@ internal sealed partial class MainWindow
             await using var session = await MirrorStartup.StartAsync(current, ConfirmImage, Status, stop.Token);
             if (session == null) { mirrorStatus = "未挂载开发者镜像。再次开始投屏可重新检查。"; return; }
             mirror = session;
-            mirrorStatus = $"{current.Target.Link}  ·  {session.Backend}";
+            string mode = session.Backend switch
+            {
+#if STUDIO_VIDEO
+                MirrorBackend.CoreDevice => "HEVC 视频流",
+#endif
+                MirrorBackend.Instruments => "Instruments 截图模式",
+                _ => session.Backend.ToString()
+            };
+            mirrorStatus = $"{current.Target.Link}  ·  {mode}";
             var since = System.Diagnostics.Stopwatch.StartNew();
             int count = 0;
+            stats.Tick += (_, _) =>
+            {
+                if (frameInfo != null && frameBitmap is { } bitmap)
+                {
+                    var size = bitmap.PixelSize;
+                    string rate = count > 0 ? $"{count / since.Elapsed.TotalSeconds:F1} FPS" : "等待新帧";
+                    frameInfo.Text = $"{size.Width} × {size.Height}  ·  {rate}";
+                }
+                since.Restart();
+                count = 0;
+            };
+            stats.Start();
             await foreach (var frame in session.ReadFramesAsync(stop.Token))
             {
-                var next = await Task.Run(() => new Bitmap(new MemoryStream(frame.Data.ToArray())), stop.Token);
+                var next = await Task.Run(() => DecodeFrame(frame.Data), stop.Token);
                 if (stop.IsCancellationRequested) { next.Dispose(); break; }
                 bool firstFrame = frameBitmap == null;
                 var previous = frameBitmap;
@@ -160,11 +182,6 @@ internal sealed partial class MainWindow
                 else if (liveImage != null) liveImage.Source = next;
                 previous?.Dispose();
                 count++;
-                if (since.Elapsed.TotalSeconds >= 1 && frameInfo != null)
-                {
-                    frameInfo.Text = $"{frame.Width} × {frame.Height}  ·  {count / since.Elapsed.TotalSeconds:F1} FPS";
-                    since.Restart(); count = 0;
-                }
             }
             mirrorStatus = "投屏已结束";
         }
@@ -176,11 +193,20 @@ internal sealed partial class MainWindow
         catch (Exception e) { mirrorStatus = Failure(e) + " 请查看连接帮助。"; }
         finally
         {
+            stats.Stop();
             mirror = null; mirrorStop = null;
             if (liveImage != null) liveImage.Source = null;
             frameBitmap?.Dispose(); frameBitmap = null;
             if (page == Page.Mirror) RenderPage();
         }
+    }
+
+    private static Bitmap DecodeFrame(ReadOnlyMemory<byte> bytes)
+    {
+        using var stream = MemoryMarshal.TryGetArray(bytes, out var segment)
+            ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, writable: false)
+            : new MemoryStream(bytes.ToArray(), writable: false);
+        return new Bitmap(stream);
     }
 
     private async Task StopMirror()

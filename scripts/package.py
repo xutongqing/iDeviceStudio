@@ -33,6 +33,11 @@ cache = Path(next(iter(assets["packageFolders"])))
 for key, lib in assets["libraries"].items():
     if "path" not in lib:
         continue
+    if lib["type"] == "project":
+        if key.startswith("iMobileDevice.Managed/"):
+            sdk = (project / lib["path"]).resolve()
+            shutil.copyfile(sdk.parent.parent / "LICENSE.txt", licenses / "iMobileDevice.Managed-local-LICENSE.txt")
+        continue
     folder = cache / lib["path"]
     for notice in folder.iterdir():
         if notice.is_file() and notice.name.lower().startswith(("license", "third-party-notices")):

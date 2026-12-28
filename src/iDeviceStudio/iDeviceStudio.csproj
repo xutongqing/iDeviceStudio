@@ -8,13 +8,22 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- The released SDK predates CoreDevice support in ScreenMirror. -->
+    <StudioManagedProject Condition="'$(StudioManagedProject)' == '' and Exists('$(MSBuildThisFileDirectory)../../../iMobileDevice/iMobileDevice.Managed/RemoteXpc/MirrorVideoDecoder.cs')">$(MSBuildThisFileDirectory)../../../iMobileDevice/iMobileDevice.Managed/iMobileDevice.Managed.csproj</StudioManagedProject>
+    <DefineConstants Condition="'$(StudioManagedProject)' != ''">$(DefineConstants);STUDIO_VIDEO</DefineConstants>
+    <StudioVideoDir Condition="'$(StudioVideoDir)' == '' and Exists('$(MSBuildThisFileDirectory)../../.feed/video/ffmpeg.exe')">$(MSBuildThisFileDirectory)../../.feed/video</StudioVideoDir>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
-    <PackageReference Include="iMobileDevice.Managed" Version="1.0.0-beta.1" />
+    <PackageReference Condition="'$(StudioManagedProject)' == ''" Include="iMobileDevice.Managed" Version="1.0.0-beta.1" />
+    <ProjectReference Condition="'$(StudioManagedProject)' != ''" Include="$(StudioManagedProject)" />
     <AvaloniaResource Include="Assets/**" />
     <InternalsVisibleTo Include="Studio.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(StudioManagedProject)' != '' and '$(StudioVideoDir)' != '' and '$(OS)' == 'Windows_NT'">
+    <None Include="$(StudioVideoDir)/ffmpeg.exe" Link="video/ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(StudioVideoDir)/LICENSE.txt" Link="video/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

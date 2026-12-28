@@ -6,6 +6,24 @@ namespace iDeviceStudio.Services;
 
 internal static class MirrorStartup
 {
+    internal static bool SupportsVideo(Phone phone) =>
+        !phone.Target.Wifi && Version.TryParse(phone.Version, out var version) && version.Major >= 27;
+
+#if STUDIO_VIDEO
+    internal static string? FindDecoder()
+    {
+        var bundled = Path.Combine(AppContext.BaseDirectory, "video", "ffmpeg.exe");
+        if (File.Exists(bundled)) return bundled;
+        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        {
+            if (!Path.IsPathFullyQualified(directory)) continue;
+            var path = Path.Combine(directory, "ffmpeg.exe");
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
+#endif
+
     // Only the classic Instruments backend starts a lockdown service on iOS < 17.
     // Newer phones use RSD and a different, personalized image workflow.
     internal static bool CanPrepare(Phone phone, LockdownException error) =>
@@ -15,7 +33,31 @@ internal static class MirrorStartup
     public static async Task<ScreenMirror?> StartAsync(Phone phone, Func<Task<bool>> confirm,
         Action<string> status, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var options = new MirrorOptions { Transport = phone.Target.Wifi ? MirrorTransport.WiFi : MirrorTransport.Usb };
+#if STUDIO_VIDEO
+        if (OperatingSystem.IsWindows() && SupportsVideo(phone) && FindDecoder() is { } decoder)
+        {
+            status("正在连接 USB 视频流…");
+            using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
+            startup.CancelAfter(TimeSpan.FromSeconds(10));
+            try
+            {
+                return await ScreenMirror.StartAsync(phone.Target.Id, options with
+                {
+                    Backend = MirrorBackend.CoreDevice, Ffmpeg = decoder,
+                    MaxFramesPerSecond = 60, MaxVideoEdge = 1600
+                }, startup.Token);
+            }
+            catch (Exception e) when (!token.IsCancellationRequested && e is NotSupportedException or IOException
+                or System.ComponentModel.Win32Exception or System.Threading.Channels.ChannelClosedException
+                or System.Net.Sockets.SocketException or TimeoutException or OperationCanceledException or KeyNotFoundException)
+            {
+                token.ThrowIfCancellationRequested();
+                status("视频流不可用，正在切换到截图模式…");
+            }
+        }
+#endif
         async Task<ScreenMirror> Connect()
         {
             using var first = CancellationTokenSource.CreateLinkedTokenSource(token);

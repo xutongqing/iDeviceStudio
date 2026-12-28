@@ -41,7 +41,9 @@
 
 <img src="docs/Mirror-Dark.png" width="49%" alt="深色投屏工作区，显示本地示例画面"> <img src="docs/Apps-Light.png" width="49%" alt="浅色应用管理，使用演示数据">
 
-Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接目标手机。Wi-Fi 及其他平台使用 Instruments。录像还需要可执行的 FFmpeg 和 libx264。演示模式替换了设备数据与投屏画面，不会对手机执行操作。
+Windows 视频版通过 USB 连接 iOS 27 及以上设备时，优先接收 CoreDevice 的 HEVC 视频流，最高 60 FPS。预览和截图使用长边不超过 1600 像素的 JPEG。右侧显示界面每秒更新的画面数，静止时手机可能暂停发送新帧。启动视频流失败或未找到解码器时自动使用 Instruments 截图模式。
+
+Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接目标手机。Wi-Fi 及其他平台使用 Instruments。录像还需要 PATH 中带 libx264 的 FFmpeg。演示模式替换了设备数据与投屏画面，不会对手机执行操作。
 
 使用 Instruments 投屏时，请保持手机解锁。iOS 16 及以上需要开启开发者模式。
 
@@ -59,6 +61,12 @@ dotnet run -c Release --project src/iDeviceStudio -- --demo
 ```
 
 去掉 `-- --demo` 即可检测设备。第一条命令从 [iMobileDevice.Managed 1.0.0-beta.1](https://github.com/xutongqing/imobiledevice-net/releases/tag/v1.0.0-beta.1) 下载 NuGet 包并核对固定的 SHA-256。无需检出协议库或配置 GitHub 令牌。
+
+### Windows 视频版
+
+新版投屏接口尚未包含在 beta.1 包内。将协议库的 `perf/windows-usb-mirroring` 分支检出到与本仓库平级的 `iMobileDevice` 文件夹，构建时会自动引用该项目。其他路径可用环境变量 `StudioManagedProject` 指定新版 `iMobileDevice.Managed.csproj` 的绝对路径。仅使用 beta.1 包构建时仍可使用截图模式。
+
+解码需要支持 HEVC、MJPEG 和 mpjpeg 的 FFmpeg。程序优先查找应用目录内的 `video/ffmpeg.exe`，再查找 PATH。若要在本机运行或打包时一起复制解码器，将 `ffmpeg.exe` 和配套 `LICENSE.txt` 放在仓库的 `.feed/video` 下，也可以用环境变量 `StudioVideoDir` 指定其他目录。可使用 [BtbN 的 Windows x64 LGPL 构建](https://github.com/BtbN/FFmpeg-Builds/releases)。打包不会自动下载解码器。
 
 针对已解锁、已配对且只连接一台 USB iPhone 的环境，可设置环境变量 `STUDIO_USB_TEST=1` 后运行 `dotnet test --filter FullyQualifiedName~HardwareTests`。此测试只读设备概况、应用清单和媒体根目录，不执行安装、卸载、投屏或备份。
 

@@ -12,6 +12,21 @@ public class MirrorStartupTests
     };
 
     [Fact]
+    public void UseVideoOnlyForIos27AndNewerOverUsb()
+    {
+        var recent = Device with { Version = "27.0" };
+        Assert.True(MirrorStartup.SupportsVideo(recent));
+        Assert.True(MirrorStartup.SupportsVideo(recent with { Version = "28.1.2" }));
+        Assert.False(MirrorStartup.SupportsVideo(Device));
+        Assert.False(MirrorStartup.SupportsVideo(Device with { Version = "26.6" }));
+        Assert.False(MirrorStartup.SupportsVideo(Device with { Version = "—" }));
+        Assert.False(MirrorStartup.SupportsVideo(recent with
+        {
+            Target = recent.Target with { Route = UsbmuxdConnectionType.Network }
+        }));
+    }
+
+    [Fact]
     public void UsbRecoveryOnlyAppliesToInstruments()
     {
         var error = new LockdownException("DVT service unavailable", "InvalidService");
