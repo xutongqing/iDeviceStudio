@@ -6,10 +6,32 @@ namespace iDeviceStudio.Services;
 
 internal static class MirrorStartup
 {
-    internal static bool SupportsVideo(Phone phone) =>
+    internal static bool SupportsCoreDevice(Phone phone) =>
         !phone.Target.Wifi && Version.TryParse(phone.Version, out var version) && version.Major >= 27;
 
+    internal static bool SupportsQuickTime(Phone phone) =>
+        !phone.Target.Wifi && Version.TryParse(phone.Version, out var version) && version.Major is > 0 and < 27;
+
 #if STUDIO_VIDEO
+    // Only opt into a USB re-enumeration on a phone already configured by
+    // the user. The SDK independently verifies the serial on the USB handle.
+    internal static bool HasUsbFilter(Phone phone)
+    {
+        if (!OperatingSystem.IsWindows() || !SupportsQuickTime(phone) ||
+            !File.Exists(Path.Combine(AppContext.BaseDirectory, "libusb0.dll"))) return false;
+        var id = phone.Target.Id.Replace("-", "");
+        if (id.Length == 0 || !id.All(char.IsAsciiHexDigit)) return false;
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Enum\USB\VID_05AC&PID_12A8\" + id);
+            return key?.GetValue("UpperFilters") is string[] filters &&
+                filters.Contains("libusb0", StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        { return false; }
+    }
+
     internal static string? FindDecoder()
     {
         var bundled = Path.Combine(AppContext.BaseDirectory, "video", "ffmpeg.exe");
@@ -36,22 +58,24 @@ internal static class MirrorStartup
         token.ThrowIfCancellationRequested();
         var options = new MirrorOptions { Transport = phone.Target.Wifi ? MirrorTransport.WiFi : MirrorTransport.Usb };
 #if STUDIO_VIDEO
-        if (OperatingSystem.IsWindows() && SupportsVideo(phone) && FindDecoder() is { } decoder)
+        bool quickTime = HasUsbFilter(phone);
+        if (OperatingSystem.IsWindows() && (quickTime || SupportsCoreDevice(phone)) && FindDecoder() is { } decoder)
         {
-            status("正在连接 USB 视频流…");
+            status(quickTime ? "正在连接 USB 视频流，手机会短暂重连，请保持解锁…" : "正在连接 USB 视频流…");
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
-            startup.CancelAfter(TimeSpan.FromSeconds(10));
+            startup.CancelAfter(TimeSpan.FromSeconds(quickTime ? 24 : 10));
             try
             {
                 return await ScreenMirror.StartAsync(phone.Target.Id, options with
                 {
-                    Backend = MirrorBackend.CoreDevice, Ffmpeg = decoder,
+                    Backend = quickTime ? MirrorBackend.QuickTime : MirrorBackend.CoreDevice, Ffmpeg = decoder,
                     MaxFramesPerSecond = 60, MaxVideoEdge = 1600
                 }, startup.Token);
             }
             catch (Exception e) when (!token.IsCancellationRequested && e is NotSupportedException or IOException
                 or System.ComponentModel.Win32Exception or System.Threading.Channels.ChannelClosedException
-                or System.Net.Sockets.SocketException or TimeoutException or OperationCanceledException or KeyNotFoundException)
+                or System.Net.Sockets.SocketException or TimeoutException or OperationCanceledException or KeyNotFoundException
+                or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or InvalidDataException)
             {
                 token.ThrowIfCancellationRequested();
                 status("视频流不可用，正在切换到截图模式…");

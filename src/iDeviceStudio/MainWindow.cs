@@ -177,7 +177,9 @@ internal sealed partial class MainWindow : Window
 
     private async Task Scan(bool force, Target? requested = null)
     {
-        if (demo || Busy || scanning || closing) return;
+        // QuickTime temporarily removes this phone from usbmuxd. During the
+        // switch the capture worker handles disconnects and owns recovery.
+        if (demo || Busy || scanning || closing || switchingUsb) return;
         scanning = true;
         int version = generation;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -185,7 +187,7 @@ internal sealed partial class MainWindow : Window
         try
         {
             var found = await Devices.FindAsync(timeout.Token);
-            if (demo || Busy || closing || generation != version) return;
+            if (demo || Busy || closing || switchingUsb || generation != version) return;
             var target = requested ?? selected ?? (found.Length == 1 ? found[0] : null);
             if (target != null && !found.Contains(target)) target = null;
             var changed = !targets.SequenceEqual(found);
@@ -201,7 +203,7 @@ internal sealed partial class MainWindow : Window
             if (phone != null && !force && !due && target == selected) { RenderPage(); return; }
             selected = target;
             var result = await Devices.DescribeAsync(target, timeout.Token);
-            if (Busy || demo || closing || generation != version) return;
+            if (Busy || demo || closing || switchingUsb || generation != version) return;
             if (phone?.Target != result.Target) ResetViews();
             phone = result;
             updated = DateTime.Now;
@@ -211,7 +213,7 @@ internal sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (!closing)
         {
-            if (!demo && !Busy && generation == version)
+            if (!demo && !Busy && !switchingUsb && generation == version)
             {
                 string message = ex is System.Net.Sockets.SocketException ? "无法连接设备服务，请查看连接帮助。" : Failure(ex);
                 if (connectionProblem != message || phone != null || force) await Disconnect(message, true);

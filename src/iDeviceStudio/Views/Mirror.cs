@@ -15,6 +15,7 @@ internal sealed partial class MainWindow
     private TextBlock? frameInfo;
     private string mirrorStatus = "准备就绪";
     private bool saving;
+    private bool switchingUsb;
 
     private Control MirrorView()
     {
@@ -145,13 +146,20 @@ internal sealed partial class MainWindow
         Status("正在连接，请解锁 iPhone…");
         try
         {
+#if STUDIO_VIDEO
+            switchingUsb = MirrorStartup.HasUsbFilter(current);
+#endif
             await using var session = await MirrorStartup.StartAsync(current, ConfirmImage, Status, stop.Token);
             if (session == null) { mirrorStatus = "未挂载开发者镜像。再次开始投屏可重新检查。"; return; }
             mirror = session;
+#if STUDIO_VIDEO
+            switchingUsb = session.Backend == MirrorBackend.QuickTime;
+#endif
             string mode = session.Backend switch
             {
 #if STUDIO_VIDEO
                 MirrorBackend.CoreDevice => "HEVC 视频流",
+                MirrorBackend.QuickTime => "QuickTime H.264 视频流",
 #endif
                 MirrorBackend.Instruments => "Instruments 截图模式",
                 _ => session.Backend.ToString()
@@ -194,6 +202,7 @@ internal sealed partial class MainWindow
         finally
         {
             stats.Stop();
+            switchingUsb = false;
             mirror = null; mirrorStop = null;
             if (liveImage != null) liveImage.Source = null;
             frameBitmap?.Dispose(); frameBitmap = null;
@@ -212,6 +221,11 @@ internal sealed partial class MainWindow
     private async Task StopMirror()
     {
         if (mirrorTask is not { IsCompleted: false } running) return;
+        if (switchingUsb && page == Page.Mirror && mirrorStop is { IsCancellationRequested: false })
+        {
+            mirrorStatus = "正在恢复普通 USB 连接，请稍候…";
+            RenderPage();
+        }
         mirrorStop?.Cancel();
         await running;
     }

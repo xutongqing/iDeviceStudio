@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- The released SDK predates CoreDevice support in ScreenMirror. -->
-    <StudioManagedProject Condition="'$(StudioManagedProject)' == '' and Exists('$(MSBuildThisFileDirectory)../../../iMobileDevice/iMobileDevice.Managed/RemoteXpc/MirrorVideoDecoder.cs')">$(MSBuildThisFileDirectory)../../../iMobileDevice/iMobileDevice.Managed/iMobileDevice.Managed.csproj</StudioManagedProject>
+    <StudioManagedProject Condition="'$(StudioManagedProject)' == '' and Exists('$(MSBuildThisFileDirectory)../../../iMobileDevice/iMobileDevice.Managed/RemoteXpc/WindowsUsbDisplay.cs')">$(MSBuildThisFileDirectory)../../../iMobileDevice/iMobileDevice.Managed/iMobileDevice.Managed.csproj</StudioManagedProject>
     <DefineConstants Condition="'$(StudioManagedProject)' != ''">$(DefineConstants);STUDIO_VIDEO</DefineConstants>
     <StudioVideoDir Condition="'$(StudioVideoDir)' == '' and Exists('$(MSBuildThisFileDirectory)../../.feed/video/ffmpeg.exe')">$(MSBuildThisFileDirectory)../../.feed/video</StudioVideoDir>
   </PropertyGroup>
@@ -25,5 +25,7 @@
   <ItemGroup Condition="'$(StudioManagedProject)' != '' and '$(StudioVideoDir)' != '' and '$(OS)' == 'Windows_NT'">
     <None Include="$(StudioVideoDir)/ffmpeg.exe" Link="video/ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(StudioVideoDir)/LICENSE.txt" Link="video/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Condition="Exists('$(StudioVideoDir)/libusb0.dll')" Include="$(StudioVideoDir)/libusb0.dll" Link="libusb0.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(StudioVideoDir)/libusb0-*.txt" Link="video/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -12,17 +12,31 @@ public class MirrorStartupTests
     };
 
     [Fact]
-    public void UseVideoOnlyForIos27AndNewerOverUsb()
+    public void SelectVideoTransportByRouteAndOsVersion()
     {
         var recent = Device with { Version = "27.0" };
-        Assert.True(MirrorStartup.SupportsVideo(recent));
-        Assert.True(MirrorStartup.SupportsVideo(recent with { Version = "28.1.2" }));
-        Assert.False(MirrorStartup.SupportsVideo(Device));
-        Assert.False(MirrorStartup.SupportsVideo(Device with { Version = "26.6" }));
-        Assert.False(MirrorStartup.SupportsVideo(Device with { Version = "—" }));
-        Assert.False(MirrorStartup.SupportsVideo(recent with
+        Assert.True(MirrorStartup.SupportsCoreDevice(recent));
+        Assert.True(MirrorStartup.SupportsCoreDevice(recent with { Version = "28.1.2" }));
+        Assert.False(MirrorStartup.SupportsCoreDevice(Device));
+        Assert.False(MirrorStartup.SupportsCoreDevice(Device with { Version = "26.6" }));
+        Assert.False(MirrorStartup.SupportsCoreDevice(Device with { Version = "—" }));
+        Assert.False(MirrorStartup.SupportsCoreDevice(recent with
         {
             Target = recent.Target with { Route = UsbmuxdConnectionType.Network }
+        }));
+    }
+
+    [Fact]
+    public void OnlyOlderUsbPhonesCanUseQuickTime()
+    {
+        Assert.True(MirrorStartup.SupportsQuickTime(Device));
+        Assert.True(MirrorStartup.SupportsQuickTime(Device with { Version = "15.7.8" }));
+        Assert.True(MirrorStartup.SupportsQuickTime(Device with { Version = "26.6" }));
+        Assert.False(MirrorStartup.SupportsQuickTime(Device with { Version = "27.0" }));
+        Assert.False(MirrorStartup.SupportsQuickTime(Device with { Version = "—" }));
+        Assert.False(MirrorStartup.SupportsQuickTime(Device with
+        {
+            Target = Device.Target with { Route = UsbmuxdConnectionType.Network }
         }));
     }
 

@@ -41,7 +41,9 @@
 
 <img src="docs/Mirror-Dark.png" width="49%" alt="深色投屏工作区，显示本地示例画面"> <img src="docs/Apps-Light.png" width="49%" alt="浅色应用管理，使用演示数据">
 
-Windows 视频版通过 USB 连接 iOS 27 及以上设备时，优先接收 CoreDevice 的 HEVC 视频流，最高 60 FPS。预览和截图使用长边不超过 1600 像素的 JPEG。右侧显示界面每秒更新的画面数，静止时手机可能暂停发送新帧。启动视频流失败或未找到解码器时自动使用 Instruments 截图模式。
+Windows x64 视频版通过 USB 连接 iOS 27 及以上设备时，优先接收 CoreDevice 的 HEVC 视频流。旧系统手机已单独配置 libusb-win32 设备过滤驱动时，可使用 QuickTime H.264 视频流。程序不会自动安装驱动。启停 QuickTime 时 USB 会重新连接，请保持手机解锁，等待几秒。投屏期间不要同步或备份。若异常退出后设备没有恢复，重新插拔数据线。
+
+两种视频模式的目标上限都是 60 FPS。预览和截图使用长边不超过 1600 像素的 JPEG。右侧显示界面每秒更新的画面数，静止时手机可能暂停发送新帧。视频模式不可用时使用 Instruments 截图模式。
 
 Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接目标手机。Wi-Fi 及其他平台使用 Instruments。录像还需要 PATH 中带 libx264 的 FFmpeg。演示模式替换了设备数据与投屏画面，不会对手机执行操作。
 
@@ -66,7 +68,9 @@ dotnet run -c Release --project src/iDeviceStudio -- --demo
 
 新版投屏接口尚未包含在 beta.1 包内。将协议库的 `perf/windows-usb-mirroring` 分支检出到与本仓库平级的 `iMobileDevice` 文件夹，构建时会自动引用该项目。其他路径可用环境变量 `StudioManagedProject` 指定新版 `iMobileDevice.Managed.csproj` 的绝对路径。仅使用 beta.1 包构建时仍可使用截图模式。
 
-解码需要支持 HEVC、MJPEG 和 mpjpeg 的 FFmpeg。程序优先查找应用目录内的 `video/ffmpeg.exe`，再查找 PATH。若要在本机运行或打包时一起复制解码器，将 `ffmpeg.exe` 和配套 `LICENSE.txt` 放在仓库的 `.feed/video` 下，也可以用环境变量 `StudioVideoDir` 指定其他目录。可使用 [BtbN 的 Windows x64 LGPL 构建](https://github.com/BtbN/FFmpeg-Builds/releases)。打包不会自动下载解码器。
+解码需要支持 HEVC、H.264、MJPEG 和 mpjpeg 的 FFmpeg。程序优先查找应用目录内的 `video/ffmpeg.exe`，再查找 PATH。若要在本机运行或打包时一起复制解码器，将 `ffmpeg.exe` 和配套 `LICENSE.txt` 放在仓库的 `.feed/video` 下，也可以用环境变量 `StudioVideoDir` 指定其他目录。可使用 [BtbN 的 Windows x64 LGPL 构建](https://github.com/BtbN/FFmpeg-Builds/releases)。打包不会自动下载解码器。
+
+构建 QuickTime 版本时，将 [libusb-win32](https://github.com/mcuee/libusb-win32/releases) 的 AMD64 `libusb0.dll` 以及加上 `libusb0-` 前缀的授权文件放在同一目录。仅适用于已配置设备级过滤驱动的 Apple USB 复合设备（VID 05AC，PID 12A8）。请保留 Apple 驱动，避免安装 USB 全局过滤器。
 
 针对已解锁、已配对且只连接一台 USB iPhone 的环境，可设置环境变量 `STUDIO_USB_TEST=1` 后运行 `dotnet test --filter FullyQualifiedName~HardwareTests`。此测试只读设备概况、应用清单和媒体根目录，不执行安装、卸载、投屏或备份。
 
