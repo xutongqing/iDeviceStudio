@@ -7,7 +7,14 @@ namespace iDeviceStudio;
 internal static class Program
 {
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    public static int Main(string[] args)
+    {
+#if STUDIO_VIDEO
+        if (OperatingSystem.IsWindows() && args is [UsbDriver.InstallSwitch, var id])
+            return (int)UsbDriver.Install(id);
+#endif
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UsePlatformDetect().WithInterFont();
 }

@@ -16,6 +16,9 @@ internal sealed partial class MainWindow
     private string mirrorStatus = "准备就绪";
     private bool saving;
     private bool switchingUsb;
+#if STUDIO_VIDEO
+    private UsbState displayedUsbState;
+#endif
 
     private Control MirrorView()
     {
@@ -77,7 +80,30 @@ internal sealed partial class MainWindow
             stage.Children.Add(hint.Place(Center));
         }
 
-        var start = Button(streaming ? "停止投屏" : "开始投屏", streaming ? "stop" : "cast", ToggleMirror, "primary");
+        bool offerDriver = false;
+        bool screenshotOnly = false;
+        string hintText = mirrorStatus;
+#if STUDIO_VIDEO
+        if (!demo && !streaming && phone != null && OperatingSystem.IsWindows())
+        {
+            displayedUsbState = UsbFilter.Check(phone);
+            if (displayedUsbState != UsbState.Unavailable && MirrorStartup.FindDecoder() != null)
+            {
+                offerDriver = displayedUsbState == UsbState.Missing && UsbDriver.Available;
+                screenshotOnly = offerDriver || displayedUsbState == UsbState.Reconnect;
+                if (mirrorStatus is "准备就绪" or "投屏已停止" or "投屏已结束")
+                    hintText = displayedUsbState switch
+                    {
+                        UsbState.Reconnect => "驱动已配置。请重新插拔这台手机的数据线并解锁，启用高清投屏。",
+                        UsbState.Missing when offerDriver => "首次使用 QuickTime H.264 需为这台 iPhone 配置 USB 驱动。",
+                        UsbState.Ready => "QuickTime H.264 已就绪",
+                        _ => mirrorStatus
+                    };
+            }
+        }
+#endif
+        var start = Button(streaming ? "停止投屏" : screenshotOnly ? "使用截图模式" : "开始投屏",
+            streaming ? "stop" : "cast", ToggleMirror, offerDriver ? "soft" : "primary");
         var photo = Button("保存截图", "camera", Screenshot, "soft");
         var video = Button(recording == null ? "开始录像" : "结束录像", recording == null ? "record" : "stop",
             Record, recording == null ? "soft" : "danger");
@@ -92,9 +118,19 @@ internal sealed partial class MainWindow
         var title = Columns("*,Auto", PanelTitle("投屏控制", "cast"), badge);
         var device = Columns("Auto,*", ArtImage("Mini", 52), Stack(4,
             Text(phone?.Model ?? "iPhone", 16, bold: true), frameInfo).Place(HorizontalAlignment.Stretch).Pad(12, 0));
-        var detail = Text(demo ? "演示模式只展示示例画面。连接 iPhone 后即可投屏。" : mirrorStatus, 13, Body, wrap: true);
+        var detail = Text(demo ? "演示模式只展示示例画面。连接 iPhone 后即可投屏。" : hintText, 13, Body, wrap: true);
         detail.LineHeight = 20;
-        var primary = Card(Stack(Gap, title, device, detail, start.Place(HorizontalAlignment.Stretch)));
+        var actions = Stack(8);
+#if STUDIO_VIDEO
+        if (offerDriver && OperatingSystem.IsWindows())
+        {
+            var enable = Button("开启高清流畅投屏", "usb", ConfigureUsb, "primary");
+            enable.Height = start.Height;
+            actions.Children.Add(enable.Place(HorizontalAlignment.Stretch));
+        }
+#endif
+        actions.Children.Add(start.Place(HorizontalAlignment.Stretch));
+        var primary = Card(Stack(Gap, title, device, detail, actions));
         var capture = Card(Stack(12, PanelTitle("画面采集", "camera", Violet, Lavender).Pad(0, 0, 0, 4),
             photo.Place(HorizontalAlignment.Stretch), video.Place(HorizontalAlignment.Stretch),
             Text("截图保留原始格式。录制无声 MP4 需要带 libx264 的 FFmpeg。", 13, Muted, wrap: true)));
@@ -119,6 +155,23 @@ internal sealed partial class MainWindow
         backdrop.BorderThickness = new(1);
         return Columns(Compact ? "*,252" : "*,292", backdrop.Pad(0, 0, Gap), Scroll(control));
     }
+
+#if STUDIO_VIDEO
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private async void ConfigureUsb()
+    {
+        if (demo || Busy || closing || phone is not { } current || mirrorStop != null ||
+            !OperatingSystem.IsWindows() || UsbFilter.Check(current) != UsbState.Missing) return;
+        if (!await Confirm("为这台 iPhone 开启高清投屏？",
+            $"将在这台电脑上为 {current.Model}（{current.Target.Hint}，iOS {current.Version}）安装 libusb0 设备过滤驱动，保留 Apple 驱动。需要管理员权限，USB 会短暂断开。请先结束备份或同步，保持手机解锁。重连后将自动开始投屏。", "安装并投屏")) return;
+        if (closing || current.Target != phone?.Target || page != Page.Mirror) return;
+        bool ready = await Work("启用 QuickTime 高清投屏", token =>
+            UsbDriver.ConfigureAsync(current, text => jobText!.Text = text, token), 150);
+        if (closing || current.Target != phone?.Target || page != Page.Mirror) return;
+        RenderPage();
+        if (ready && MirrorStartup.HasUsbFilter(current)) ToggleMirror();
+    }
+#endif
 
     private async void ToggleMirror()
     {

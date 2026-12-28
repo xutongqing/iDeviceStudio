@@ -13,24 +13,7 @@ internal static class MirrorStartup
         !phone.Target.Wifi && Version.TryParse(phone.Version, out var version) && version.Major is > 0 and < 27;
 
 #if STUDIO_VIDEO
-    // Only opt into a USB re-enumeration on a phone already configured by
-    // the user. The SDK independently verifies the serial on the USB handle.
-    internal static bool HasUsbFilter(Phone phone)
-    {
-        if (!OperatingSystem.IsWindows() || !SupportsQuickTime(phone) ||
-            !File.Exists(Path.Combine(AppContext.BaseDirectory, "libusb0.dll"))) return false;
-        var id = phone.Target.Id.Replace("-", "");
-        if (id.Length == 0 || !id.All(char.IsAsciiHexDigit)) return false;
-        try
-        {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
-                @"SYSTEM\CurrentControlSet\Enum\USB\VID_05AC&PID_12A8\" + id);
-            return key?.GetValue("UpperFilters") is string[] filters &&
-                filters.Contains("libusb0", StringComparer.OrdinalIgnoreCase);
-        }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-        { return false; }
-    }
+    internal static bool HasUsbFilter(Phone phone) => UsbFilter.Check(phone) == UsbState.Ready;
 
     internal static string? FindDecoder()
     {
@@ -143,7 +126,7 @@ internal static class MirrorStartup
 
     // Re-check the exact device after the confirmation dialog. Never mount on a
     // replacement phone, switch transports, or enter the personalized image path.
-    private static async Task VerifyAsync(LockdownClient client, Phone phone, CancellationToken token)
+    internal static async Task VerifyAsync(LockdownClient client, Phone phone, CancellationToken token)
     {
         if (!client.IsSslEnabled || client.Device.ConnectionType != phone.Target.Route ||
             !Matches(phone, await client.GetStringValueAsync("UniqueDeviceID", cancellationToken: token),

@@ -27,5 +27,8 @@
     <None Include="$(StudioVideoDir)/LICENSE.txt" Link="video/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Condition="Exists('$(StudioVideoDir)/libusb0.dll')" Include="$(StudioVideoDir)/libusb0.dll" Link="libusb0.dll" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(StudioVideoDir)/libusb0-*.txt" Link="video/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(StudioVideoDir)/usb/libusb0.inf;$(StudioVideoDir)/usb/libusb0.cat" Condition="Exists('$(StudioVideoDir)/usb/libusb0.inf')" Link="video/usb/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(StudioVideoDir)/usb/amd64/libusb0.sys;$(StudioVideoDir)/usb/amd64/libusb0.dll" Condition="Exists('$(StudioVideoDir)/usb/libusb0.inf')" Link="video/usb/amd64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(StudioVideoDir)/usb/x86/libusb0_x86.dll" Condition="Exists('$(StudioVideoDir)/usb/libusb0.inf')" Link="video/usb/x86/libusb0_x86.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

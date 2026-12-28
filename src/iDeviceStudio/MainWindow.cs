@@ -199,7 +199,15 @@ internal sealed partial class MainWindow : Window
                 return;
             }
             bool due = page == Page.Overview && DateTime.Now - updated > TimeSpan.FromSeconds(45);
-            if (!force && !due && phone != null && target == selected && !changed) return;
+            if (!force && !due && phone != null && target == selected && !changed)
+            {
+#if STUDIO_VIDEO
+                // A quick replug can complete between two usbmux scans.
+                if (page == Page.Mirror && mirrorStop == null && displayedUsbState != UsbFilter.Check(phone))
+                    RenderPage();
+#endif
+                return;
+            }
             if (phone != null && !force && !due && target == selected) { RenderPage(); return; }
             selected = target;
             var result = await Devices.DescribeAsync(target, timeout.Token);
