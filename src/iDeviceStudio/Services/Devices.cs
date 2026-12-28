@@ -19,7 +19,7 @@ internal static class Devices
         .OrderBy(t => t.Wifi).ThenBy(t => t.Id).ToArray();
 
     // Resolve this exact device and route on every operation, even after reconnects.
-    private static Task<LockdownClient> Open(Target target, CancellationToken token) =>
+    internal static Task<LockdownClient> Open(Target target, CancellationToken token) =>
         LockdownClient.ConnectByUdidAsync(target.Id, connectionType: target.Route,
             label: "iDeviceStudio", autoPair: false, cancellationToken: token);
 

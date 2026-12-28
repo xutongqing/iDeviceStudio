@@ -1,3 +1,4 @@
+using iMobileDevice.Managed.Lockdown;
 using iMobileDevice.Managed.RemoteXpc;
 
 namespace iDeviceStudio;
@@ -119,26 +120,33 @@ internal sealed partial class MainWindow
 
     private async void ToggleMirror()
     {
-        if (demo || phone == null || closing) return;
+        if (demo || phone == null || closing || Busy) return;
         if (mirrorTask is { IsCompleted: false }) { await StopMirror(); return; }
-        mirrorTask = RunMirror(phone.Target);
+        mirrorTask = RunMirror(phone);
         await mirrorTask;
     }
 
-    private async Task RunMirror(Target target)
+    private async Task RunMirror(Phone current)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         mirrorStop = stop;
-        mirrorStatus = "正在连接，请解锁 iPhone…";
-        RenderPage();
+        void Status(string message)
+        {
+            mirrorStatus = message;
+            if (page == Page.Mirror) RenderPage();
+        }
+        Task<bool> ConfirmImage() => Busy || closing || phone?.Target != current.Target
+            ? Task.FromResult(false)
+            : Confirm("挂载开发者镜像并投屏？",
+                $"{current.Model}（{current.Target.Hint}，iOS {current.Version}）缺少投屏所需的开发者镜像。将优先使用本地镜像，缺少时从 GitHub 的 doronz88/DeveloperDiskImage 下载镜像和签名并缓存在电脑上。挂载会在这台手机上启用开发者服务，随后自动重试投屏。",
+                "挂载并投屏");
+        Status("正在连接，请解锁 iPhone…");
         try
         {
-            using var first = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-            first.CancelAfter(TimeSpan.FromSeconds(50));
-            var options = new MirrorOptions { Transport = target.Wifi ? MirrorTransport.WiFi : MirrorTransport.Usb };
-            await using var session = await ScreenMirror.StartAsync(target.Id, options, first.Token);
+            await using var session = await MirrorStartup.StartAsync(current, ConfirmImage, Status, stop.Token);
+            if (session == null) { mirrorStatus = "未挂载开发者镜像。再次开始投屏可重新检查。"; return; }
             mirror = session;
-            mirrorStatus = $"{target.Link}  ·  {session.Backend}";
+            mirrorStatus = $"{current.Target.Link}  ·  {session.Backend}";
             var since = System.Diagnostics.Stopwatch.StartNew();
             int count = 0;
             await foreach (var frame in session.ReadFramesAsync(stop.Token))
@@ -161,6 +169,10 @@ internal sealed partial class MainWindow
             mirrorStatus = "投屏已结束";
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { mirrorStatus = "投屏已停止"; }
+        catch (LockdownException e) when (e.ErrorCode == "InvalidService")
+        {
+            mirrorStatus = "投屏服务不可用。请确认开发者镜像与系统版本匹配，解锁手机并重新连接。";
+        }
         catch (Exception e) { mirrorStatus = Failure(e) + " 请查看连接帮助。"; }
         finally
         {

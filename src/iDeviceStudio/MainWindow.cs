@@ -233,6 +233,7 @@ internal sealed partial class MainWindow : Window
 
     private void ResetViews()
     {
+        mirrorStatus = "准备就绪";
         reveal = false; applications = null; entries = null; directory = "/";
         searchTerm = fileSearch = ""; appScope = 0; appIndex = fileIndex = 0; backupStatus = null; ClearIcons();
     }

@@ -1,0 +1,91 @@
+using iMobileDevice.Managed.Lockdown;
+using iMobileDevice.Managed.RemoteXpc;
+using iMobileDevice.Managed.Services;
+
+namespace iDeviceStudio.Services;
+
+internal static class MirrorStartup
+{
+    // Only the classic Instruments backend starts a lockdown service on iOS < 17.
+    // Newer phones use RSD and a different, personalized image workflow.
+    internal static bool CanPrepare(Phone phone, LockdownException error) =>
+        error.ErrorCode == "InvalidService" && (phone.Target.Wifi || !OperatingSystem.IsMacOS()) &&
+        Version.TryParse(phone.Version, out var version) && version.Major is > 0 and < 17;
+
+    public static async Task<ScreenMirror?> StartAsync(Phone phone, Func<Task<bool>> confirm,
+        Action<string> status, CancellationToken token)
+    {
+        var options = new MirrorOptions { Transport = phone.Target.Wifi ? MirrorTransport.WiFi : MirrorTransport.Usb };
+        async Task<ScreenMirror> Connect()
+        {
+            using var first = CancellationTokenSource.CreateLinkedTokenSource(token);
+            first.CancelAfter(TimeSpan.FromSeconds(50));
+            return await ScreenMirror.StartAsync(phone.Target.Id, options, first.Token);
+        }
+
+        try { return await Connect(); }
+        catch (LockdownException e) when (CanPrepare(phone, e))
+        {
+            token.ThrowIfCancellationRequested();
+            status("正在检查开发者镜像…");
+            await CheckImageAsync(phone, token);
+
+            token.ThrowIfCancellationRequested();
+            if (!await confirm().WaitAsync(token)) return null;
+            token.ThrowIfCancellationRequested();
+            status("正在准备并挂载开发者镜像，请保持手机解锁和连接…");
+            await MountImageAsync(phone, token);
+        }
+
+        token.ThrowIfCancellationRequested();
+        status("开发者镜像已挂载，正在重新连接…");
+        return await Connect();
+    }
+
+    private static async Task CheckImageAsync(Phone phone, CancellationToken token)
+    {
+        using var check = CancellationTokenSource.CreateLinkedTokenSource(token);
+        check.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var client = await Devices.Open(phone.Target, check.Token);
+        await VerifyAsync(client, phone, check.Token);
+        var images = new MobileImageMounterClient(client);
+        if (Version.Parse(phone.Version).Major >= 16 && !await images.GetDeveloperModeStatusAsync(check.Token))
+            throw new InvalidOperationException("请在 iPhone 的「设置」→「隐私与安全性」中开启开发者模式后重试。");
+        if (await images.IsMountedAsync("Developer", check.Token))
+            throw new InvalidOperationException("开发者镜像已挂载，但投屏服务不可用。请解锁手机并重新连接。");
+    }
+
+    private static async Task MountImageAsync(Phone phone, CancellationToken token)
+    {
+        using var mount = CancellationTokenSource.CreateLinkedTokenSource(token);
+        mount.CancelAfter(TimeSpan.FromMinutes(3));
+        await using var device = await Devices.Open(phone.Target, mount.Token);
+        await VerifyAsync(device, phone, mount.Token);
+        try
+        {
+            await new MobileImageMounterClient(device).AutoMountAsync(replace: false, token: mount.Token);
+        }
+        catch (OperationCanceledException e) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException("准备开发者镜像超时。请检查网络和手机连接后重试。", e);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new IOException("开发者镜像下载失败。请检查 GitHub 网络连接，或手动挂载匹配的镜像后重试。", e);
+        }
+    }
+
+    // Re-check the exact device after the confirmation dialog. Never mount on a
+    // replacement phone, switch transports, or enter the personalized image path.
+    private static async Task VerifyAsync(LockdownClient client, Phone phone, CancellationToken token)
+    {
+        if (!client.IsSslEnabled || client.Device.ConnectionType != phone.Target.Route ||
+            !Matches(phone, await client.GetStringValueAsync("UniqueDeviceID", cancellationToken: token),
+                await client.GetStringValueAsync("ProductVersion", cancellationToken: token)))
+            throw new InvalidOperationException("设备或系统版本已变化，请刷新设备信息后重试。");
+    }
+
+    internal static bool Matches(Phone phone, string? udid, string? version) =>
+        version == phone.Version && !string.IsNullOrWhiteSpace(udid) &&
+        string.Equals(phone.Target.Id.Replace("-", ""), udid.Replace("-", ""), StringComparison.OrdinalIgnoreCase);
+}

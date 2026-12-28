@@ -41,7 +41,12 @@
 
 <img src="docs/Mirror-Dark.png" width="49%" alt="深色投屏工作区，显示本地示例画面"> <img src="docs/Apps-Light.png" width="49%" alt="浅色应用管理，使用演示数据">
 
-Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接目标手机。Wi-Fi 及其他平台使用 Instruments，可能需要开启开发者模式并挂载对应版本的开发者镜像。录像还需要可执行的 FFmpeg 和 libx264。演示模式替换了设备数据与投屏画面，不会对手机执行操作。
+Mac 通过 USB 投屏需要 Xcode 命令行工具，建议只连接目标手机。Wi-Fi 及其他平台使用 Instruments。录像还需要可执行的 FFmpeg 和 libx264。演示模式替换了设备数据与投屏画面，不会对手机执行操作。
+
+使用 Instruments 投屏时，请保持手机解锁。iOS 16 及以上需要开启开发者模式。
+
+- iOS 17 之前，投屏服务返回 `InvalidService` 且手机未挂载开发者镜像时，可选择 **挂载并投屏**。确认后优先使用本地镜像，缺少时由协议库从 [doronz88/DeveloperDiskImage](https://github.com/doronz88/DeveloperDiskImage) 下载对应系统版本的镜像和签名并缓存在电脑上。挂载会启用手机的开发者服务。程序不会替换已挂载的镜像，成功后自动重试一次。
+- iOS 17 及以上请提前挂载匹配的个性化开发者镜像。
 
 ## 从源码运行
 
